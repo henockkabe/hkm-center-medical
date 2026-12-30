@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HKM Center Médical</title>
+<style>
+body{font-family:system-ui,Arial,sans-serif;margin:0;background:#f6f1e7;color:#17302c}
+header{position:sticky;top:0;background:#0b3d3a;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header b{font-size:17px}
+header a{color:#fff;text-decoration:none;font-weight:bold;background:#128c4a;padding:8px 14px;border-radius:999px}
+main{max-width:760px;margin:auto;padding:20px 16px 50px}
+h1{color:#0b3d3a;font-size:38px;line-height:1.05}
+.card{background:#fff;border-radius:20px;padding:20px;margin:18px 0;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+label{display:block;font-weight:bold;margin:14px 0 6px}
+input,select,textarea{width:100%;box-sizing:border-box;padding:13px;border:1px solid #cfd8d3;border-radius:12px;font-size:16px}
+button{width:100%;padding:16px;border:0;border-radius:14px;background:#0b3d3a;color:#fff;font-size:16px;font-weight:bold;margin-top:18px}
+.ok{background:#e3f6ec;color:#0e6b3a;padding:14px;border-radius:12px;font-weight:bold}
+.err{background:#fde8e8;color:#a11;padding:14px;border-radius:12px;font-weight:bold}
+.prix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.prix div{background:#eef7f2;border-radius:14px;padding:14px}
+.prix b{font-size:20px;color:#0b3d3a}
+a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decoration:none;font-weight:bold;padding:16px;border-radius:14px;margin-top:14px}
+</style>
+</head>
+<body>
+<header><b>HKM Center Médical</b><span>Ouvert 24h/24 · 7j/7</span><a href="tel:0825375265">0825375265</a></header>
+<main>
+<h1>Un médecin, à toute heure.</h1>
+<p>Consultations 24h/24 et 7j/7 : médecine générale et interne, pédiatrie, gynécologie, neuropsychiatrie, orientation chirurgicale (diagnostic uniquement).</p>
+
+<div class="card">
+<h2>Demande de rendez-vous</h2>
+<div id="msg1"></div>
+<form id="formDemande">
+<label>Nom complet *</label><input id="nom" required>
+<label>Âge</label><input id="age" type="number" min="0" max="130">
+<label>Sexe</label><select id="sexe"><option value="">Non précisé</option><option>Femme</option><option>Homme</option></select>
+<label>Téléphone WhatsApp *</label><input id="telephone" type="tel" required placeholder="Ex. : 0825375265">
+<label>Service *</label>
+<select id="service" required>
+<option value="">Choisir un service</option>
+<option>Consultation générale</option>
+<option>Médecine interne</option>
+<option>Pédiatrie</option>
+<option>Gynécologie</option>
+<option>Orientation chirurgicale (diagnostic uniquement, sans prise en charge)</option>
+<option>Neuropsychiatrie</option>
+</select>
+<label>Plainte principale *</label><textarea id="plainte" required></textarea>
+<label>Depuis quand *</label><input id="depuis" required placeholder="Ex. : depuis 3 jours">
+<label>Symptômes associés</label><textarea id="symptomes"></textarea>
+<label>Antécédents</label><textarea id="antecedents"></textarea>
+<label>Allergies</label><textarea id="allergies"></textarea>
+<label>Traitements en cours</label><textarea id="traitements"></textarea>
+<button type="submit" id="btnEnvoi">Envoyer ma demande</button>
+</form>
+<div id="wa"></div>
+</div>
+
+<div class="card">
+<h2>Abonnement</h2>
+<div class="prix">
+<div><b>5 $</b><br>Consultation à l'acte<br>Suivi WhatsApp 48 h</div>
+<div><b>10 $/mois</b><br>Singleton<br>1 personne, illimité</div>
+<div><b>16 $/mois</b><br>Couple<br>2 personnes</div>
+<div><b>25 $/mois</b><br>Famille<br>Jusqu'à 5 personnes</div>
+</div>
+<p><b>M-Pesa :</b> 0825375265<br><b>Airtel Money :</b> 0995531577</p>
+<a class="wa" target="_blank" href="https://wa.me/243825375265?text=Bonjour%20HKM%20Center%20M%C3%A9dical%2C%20je%20viens%20de%20payer%20mon%20abonnement.%20Voici%20ma%20capture%20de%20preuve%20de%20paiement.%20Mon%20num%C3%A9ro%20%3A%20">Envoyer ma preuve de paiement sur WhatsApp</a>
+</div>
+
+<div class="card">
+<h2>Activer mon abonnement</h2>
+<p>Vous avez reçu votre code d'activation ? Vérifiez ici que votre abonnement est bien actif.</p>
+<div id="msg2"></div>
+<form id="formCode">
+<label>Numéro de téléphone</label><input id="aboTel" type="tel" placeholder="Ex. : 0825375265">
+<label>Code d'activation</label><input id="aboCode" placeholder="HKM-XXXXXX" style="text-transform:uppercase">
+<button type="submit" id="btnCode">Vérifier mon code</button>
+</form>
+</div>
+
+<p><b>HKM Center Médical</b> · Ouvert 24h/24 · 7j/7 · <a href="tel:0825375265">0825375265</a></p>
+</main>
+<script>
+const URL_SB="https://zbopudvmtqgthckrnkfh.supabase.co";
+const CLE="sb_publishable_TrU6HxNVSehDIdY9ysgYew_YA6cgdFn";
+const entetes={"apikey":CLE,"Authorization":"Bearer "+CLE,"Content-Type":"application/json"};
+const v=id=>document.getElementById(id).value.trim();
+
+document.getElementById("formDemande").addEventListener("submit",async e=>{
+e.preventDefault();
+const msg=document.getElementById("msg1"),btn=document.getElementById("btnEnvoi");
+btn.disabled=true;btn.textContent="Envoi...";
+const fiche=["Âge : "+(v("age")||"Non précisé"),"Sexe : "+(v("sexe")||"Non précisé"),
+"Plainte principale : "+v("plainte"),"Depuis quand : "+v("depuis"),
+"Symptômes associés : "+(v("symptomes")||"Non précisé"),
+"Antécédents : "+(v("antecedents")||"Non précisé"),
+"Allergies : "+(v("allergies")||"Non précisé"),
+"Traitements en cours : "+(v("traitements")||"Non précisé")].join("\n");
+try{
+const r=await fetch(URL_SB+"/rest/v1/demandes",{method:"POST",headers:entetes,
+body:JSON.stringify({nom:v("nom"),telephone:v("telephone"),service:v("service"),message:fiche})});
+if(!r.ok)throw new Error(r.status);
+msg.innerHTML='<p class="ok">Demande envoyée. Le centre vous contactera sur WhatsApp.</p>';
+const texte="Bonjour HKM Center Médical, je viens d'envoyer une demande de rendez-vous sur le site.\nNom : "+v("nom")+"\nTéléphone : "+v("telephone")+"\nService : "+v("service")+"\n"+fiche;
+document.getElementById("wa").innerHTML='<a class="wa" target="_blank" href="https://wa.me/243825375265?text='+encodeURIComponent(texte)+'">Confirmer aussi sur WhatsApp</a>';
+e.target.reset();
+}catch(err){msg.innerHTML='<p class="err">Envoi impossible. Vérifiez votre connexion et réessayez, ou appelez le 0825375265.</p>';}
+btn.disabled=false;btn.textContent="Envoyer ma demande";
+});
+
+document.getElementById("formCode").addEventListener("submit",async e=>{
+e.preventDefault();
+const msg=document.getElementById("msg2"),btn=document.getElementById("btnCode");
+const tel=v("aboTel").replace(/\s+/g,""),code=v("aboCode").toUpperCase().replace(/\s+/g,"");
+if(!tel||!code){msg.innerHTML='<p class="err">Veuillez saisir votre numéro et votre code, puis réessayer.</p>';return;}
+btn.disabled=true;btn.textContent="Vérification...";
+try{
+const r=await fetch(URL_SB+"/rest/v1/rpc/verifier_code",{method:"POST",headers:entetes,
+body:JSON.stringify({p_code:code,p_telephone:tel})});
+if(!r.ok)throw new Error(r.status);
+const data=await r.json();
+if(Array.isArray(data)&&data.length>0){
+const d=new Date(data[0].date_expiration);
+const date=isNaN(d)?data[0].date_expiration:d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
+msg.innerHTML='<p class="ok">Abonnement actif : '+data[0].formule+", valable jusqu'au "+date+"</p>";
+}else{
+msg.innerHTML='<p class="err">Code ou numéro incorrect, ou abonnement expiré. Vérifiez et réessayez, ou contactez le centre au 0825375265.</p>';
+}
+}catch(err){msg.innerHTML='<p class="err">La vérification n\'a pas abouti. Vérifiez votre connexion et réessayez, ou contactez le centre au 0825375265.</p>';}
+btn.disabled=false;btn.textContent="Vérifier mon code";
+});
+</script>
+</body>
+</html>
