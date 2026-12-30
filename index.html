@@ -17,6 +17,8 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:13px;border:1px s
 button{width:100%;padding:16px;border:0;border-radius:14px;background:#0b3d3a;color:#fff;font-size:16px;font-weight:bold;margin-top:18px}
 .ok{background:#e3f6ec;color:#0e6b3a;padding:14px;border-radius:12px;font-weight:bold}
 .err{background:#fde8e8;color:#a11;padding:14px;border-radius:12px;font-weight:bold}
+#bandeau{display:none;background:#0e6b3a;color:#fff;border-radius:16px;padding:16px;margin:16px 0;font-weight:bold}
+#bandeau button{background:#fff;color:#0e6b3a;width:auto;padding:8px 14px;margin-top:10px;font-size:14px}
 .prix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .prix div{background:#eef7f2;border-radius:14px;padding:14px}
 .prix b{font-size:20px;color:#0b3d3a}
@@ -26,6 +28,7 @@ a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decorati
 <body>
 <header><b>HKM Center Médical</b><span>Ouvert 24h/24 · 7j/7</span><a href="tel:0825375265">0825375265</a></header>
 <main>
+<div id="bandeau"></div>
 <h1>Un médecin, à toute heure.</h1>
 <p>Consultations 24h/24 et 7j/7 : médecine générale et interne, pédiatrie, gynécologie, neuropsychiatrie, orientation chirurgicale (diagnostic uniquement).</p>
 
@@ -70,9 +73,9 @@ a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decorati
 <a class="wa" target="_blank" href="https://wa.me/243825375265?text=Bonjour%20HKM%20Center%20M%C3%A9dical%2C%20je%20viens%20de%20payer%20mon%20abonnement.%20Voici%20ma%20capture%20de%20preuve%20de%20paiement.%20Mon%20num%C3%A9ro%20%3A%20">Envoyer ma preuve de paiement sur WhatsApp</a>
 </div>
 
-<div class="card">
+<div class="card" id="carteActivation">
 <h2>Activer mon abonnement</h2>
-<p>Vous avez reçu votre code d'activation ? Vérifiez ici que votre abonnement est bien actif.</p>
+<p>Vous avez reçu votre code d'activation ? Vérifiez ici que votre abonnement est bien actif. Il restera affiché sur ce téléphone.</p>
 <div id="msg2"></div>
 <form id="formCode">
 <label>Numéro de téléphone</label><input id="aboTel" type="tel" placeholder="Ex. : 0825375265">
@@ -88,6 +91,50 @@ const URL_SB="https://zbopudvmtqgthckrnkfh.supabase.co";
 const CLE="sb_publishable_TrU6HxNVSehDIdY9ysgYew_YA6cgdFn";
 const entetes={"apikey":CLE,"Authorization":"Bearer "+CLE,"Content-Type":"application/json"};
 const v=id=>document.getElementById(id).value.trim();
+
+function dateLisible(brute){
+const d=new Date(brute);
+return isNaN(d)?brute:d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
+}
+function afficherBandeau(abo){
+const b=document.getElementById("bandeau");
+b.style.display="block";
+b.innerHTML="✓ Abonnement actif : "+abo.formule+"<br>Numéro : "+abo.telephone+"<br>Valable jusqu'au "+dateLisible(abo.date_expiration)+
+'<br><button type="button" onclick="deconnecter()">Se déconnecter de ce téléphone</button>';
+document.getElementById("carteActivation").style.display="none";
+document.getElementById("telephone").value=abo.telephone;
+}
+function deconnecter(){
+localStorage.removeItem("hkm_abonnement");
+location.reload();
+}
+async function verifier(tel,code){
+const r=await fetch(URL_SB+"/rest/v1/rpc/verifier_code",{method:"POST",headers:entetes,
+body:JSON.stringify({p_code:code,p_telephone:tel})});
+if(!r.ok)throw new Error(r.status);
+const data=await r.json();
+return (Array.isArray(data)&&data.length>0)?data[0]:null;
+}
+
+// Au chargement : si une activation est enregistrée sur ce téléphone,
+// on la réaffiche et on la revérifie en silence dans Supabase.
+(async()=>{
+try{
+const brut=localStorage.getItem("hkm_abonnement");
+if(!brut)return;
+const abo=JSON.parse(brut);
+afficherBandeau(abo);
+const frais=await verifier(abo.telephone,abo.code);
+if(frais){
+const maj={telephone:abo.telephone,code:abo.code,formule:frais.formule,date_expiration:frais.date_expiration};
+localStorage.setItem("hkm_abonnement",JSON.stringify(maj));
+afficherBandeau(maj);
+}else{
+localStorage.removeItem("hkm_abonnement");
+location.reload();
+}
+}catch(e){/* hors ligne : on garde l'affichage enregistré */}
+})();
 
 document.getElementById("formDemande").addEventListener("submit",async e=>{
 e.preventDefault();
@@ -118,14 +165,12 @@ const tel=v("aboTel").replace(/\s+/g,""),code=v("aboCode").toUpperCase().replace
 if(!tel||!code){msg.innerHTML='<p class="err">Veuillez saisir votre numéro et votre code, puis réessayer.</p>';return;}
 btn.disabled=true;btn.textContent="Vérification...";
 try{
-const r=await fetch(URL_SB+"/rest/v1/rpc/verifier_code",{method:"POST",headers:entetes,
-body:JSON.stringify({p_code:code,p_telephone:tel})});
-if(!r.ok)throw new Error(r.status);
-const data=await r.json();
-if(Array.isArray(data)&&data.length>0){
-const d=new Date(data[0].date_expiration);
-const date=isNaN(d)?data[0].date_expiration:d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
-msg.innerHTML='<p class="ok">Abonnement actif : '+data[0].formule+", valable jusqu'au "+date+"</p>";
+const ligne=await verifier(tel,code);
+if(ligne){
+const abo={telephone:tel,code:code,formule:ligne.formule,date_expiration:ligne.date_expiration};
+localStorage.setItem("hkm_abonnement",JSON.stringify(abo));
+afficherBandeau(abo);
+window.scrollTo({top:0,behavior:"smooth"});
 }else{
 msg.innerHTML='<p class="err">Code ou numéro incorrect, ou abonnement expiré. Vérifiez et réessayez, ou contactez le centre au 0825375265.</p>';
 }
