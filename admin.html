@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · HKM Center Médical</title>
+<style>
+body{font-family:system-ui,Arial,sans-serif;margin:0;background:#f6f1e7;color:#17302c}
+header{background:#0b3d3a;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+header button{width:auto;margin:0;padding:8px 14px;background:#fff;color:#0b3d3a;font-size:14px}
+main{max-width:760px;margin:auto;padding:16px 16px 50px}
+.card{background:#fff;border-radius:20px;padding:20px;margin:16px 0;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+label{display:block;font-weight:bold;margin:14px 0 6px}
+input,select{width:100%;box-sizing:border-box;padding:13px;border:1px solid #cfd8d3;border-radius:12px;font-size:16px}
+button{width:100%;padding:15px;border:0;border-radius:14px;background:#0b3d3a;color:#fff;font-size:16px;font-weight:bold;margin-top:16px}
+.ok{background:#e3f6ec;color:#0e6b3a;padding:14px;border-radius:12px;font-weight:bold}
+.err{background:#fde8e8;color:#a11;padding:14px;border-radius:12px;font-weight:bold}
+.item{border:1px solid #e3e8e4;border-radius:14px;padding:14px;margin:10px 0}
+.item pre{white-space:pre-wrap;font-family:inherit;background:#f6f8f6;padding:10px;border-radius:10px}
+.badge{display:inline-block;background:#eef7f2;color:#0b3d3a;font-weight:bold;padding:3px 10px;border-radius:999px;font-size:13px}
+.badge.rouge{background:#fde8e8;color:#a11}
+a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decoration:none;font-weight:bold;padding:13px;border-radius:12px;margin-top:10px}
+button.petit{width:auto;padding:9px 14px;font-size:14px;margin-top:10px}
+#app{display:none}
+</style>
+</head>
+<body>
+<header><b>Admin · HKM Center Médical</b><button id="btnSortie" style="display:none" onclick="sortir()">Se déconnecter</button></header>
+<main>
+
+<div class="card" id="carteLogin">
+<h2>Connexion administrateur</h2>
+<div id="msgLogin"></div>
+<form id="formLogin">
+<label>Email</label><input id="email" type="email" required autocomplete="username">
+<label>Mot de passe</label><input id="mdp" type="password" required autocomplete="current-password">
+<button type="submit" id="btnLogin">Se connecter</button>
+</form>
+</div>
+
+<div id="app">
+<div class="card">
+<h2>Nouvel abonnement</h2>
+<div id="msgAbo"></div>
+<form id="formAbo">
+<label>Numéro du patient *</label><input id="aboTel" type="tel" required placeholder="Ex. : 0812164421">
+<label>Formule *</label>
+<select id="aboFormule">
+<option value="Singleton" data-montant="10">Singleton · 10 $/mois</option>
+<option value="Couple" data-montant="16">Couple · 16 $/mois</option>
+<option value="Famille" data-montant="25">Famille · 25 $/mois</option>
+</select>
+<label>Durée</label>
+<select id="aboDuree">
+<option value="1">1 mois</option>
+<option value="3">3 mois</option>
+<option value="6">6 mois</option>
+<option value="12">12 mois</option>
+</select>
+<button type="submit" id="btnAbo">Créer le code d'activation</button>
+</form>
+<div id="resultatAbo"></div>
+</div>
+
+<div class="card">
+<h2>Demandes reçues</h2>
+<div id="listeDemandes">Chargement...</div>
+</div>
+
+<div class="card">
+<h2>Abonnés</h2>
+<div id="listeAbonnes">Chargement...</div>
+</div>
+</div>
+
+</main>
+<script>
+const URL_SB="https://zbopudvmtqgthckrnkfh.supabase.co";
+const CLE="sb_publishable_TrU6HxNVSehDIdY9ysgYew_YA6cgdFn";
+const v=id=>document.getElementById(id).value.trim();
+const ech=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let jeton=localStorage.getItem("hkm_admin_jeton")||"";
+
+function entetes(){return {"apikey":CLE,"Authorization":"Bearer "+jeton,"Content-Type":"application/json"};}
+function dateLisible(brute){
+const d=new Date(brute);
+return isNaN(d)?brute:d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
+}
+function numeroWa(tel){
+let n=tel.replace(/\D/g,"");
+if(n.startsWith("0"))n="243"+n.slice(1);
+return n;
+}
+function sortir(){
+localStorage.removeItem("hkm_admin_jeton");
+location.reload();
+}
+async function appel(chemin,options={}){
+const r=await fetch(URL_SB+chemin,{...options,headers:entetes()});
+if(r.status===401){sortir();throw new Error("session");}
+if(!r.ok)throw new Error(r.status);
+const t=await r.text();
+return t?JSON.parse(t):null;
+}
+
+document.getElementById("formLogin").addEventListener("submit",async e=>{
+e.preventDefault();
+const msg=document.getElementById("msgLogin"),btn=document.getElementById("btnLogin");
+btn.disabled=true;btn.textContent="Connexion...";
+try{
+const r=await fetch(URL_SB+"/auth/v1/token?grant_type=password",{
+method:"POST",
+headers:{"apikey":CLE,"Content-Type":"application/json"},
+body:JSON.stringify({email:v("email"),password:document.getElementById("mdp").value})});
+if(!r.ok)throw new Error(r.status);
+const data=await r.json();
+jeton=data.access_token;
+localStorage.setItem("hkm_admin_jeton",jeton);
+ouvrir();
+}catch(err){
+msg.innerHTML='<p class="err">Connexion refusée. Vérifiez l\'email et le mot de passe.</p>';
+}
+btn.disabled=false;btn.textContent="Se connecter";
+});
+
+function ouvrir(){
+document.getElementById("carteLogin").style.display="none";
+document.getElementById("app").style.display="block";
+document.getElementById("btnSortie").style.display="block";
+chargerDemandes();
+chargerAbonnes();
+}
+
+async function chargerDemandes(){
+const zone=document.getElementById("listeDemandes");
+try{
+const lignes=await appel("/rest/v1/demandes?select=*&order=created_at.desc&limit=50");
+if(!lignes.length){zone.innerHTML="<p>Aucune demande pour le moment.</p>";return;}
+zone.innerHTML=lignes.map(d=>
+'<div class="item"><b>'+ech(d.nom)+'</b> <span class="badge">'+ech(d.statut)+'</span><br>'+
+ech(d.service)+' · '+ech(d.telephone)+'<br><small>'+dateLisible(d.created_at)+'</small>'+
+'<pre>'+ech(d.message)+'</pre>'+
+'<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(d.telephone)+'">Répondre sur WhatsApp</a>'+
+(d.statut!=="traité"?'<button class="petit" onclick="marquerTraite(\''+d.id+'\')">Marquer comme traité</button>':"")+
+"</div>").join("");
+}catch(e){zone.innerHTML='<p class="err">Impossible de charger les demandes.</p>';}
+}
+async function marquerTraite(id){
+try{
+await appel("/rest/v1/demandes?id=eq."+id,{method:"PATCH",body:JSON.stringify({statut:"traité"})});
+chargerDemandes();
+}catch(e){alert("Modification impossible.");}
+}
+
+async function chargerAbonnes(){
+const zone=document.getElementById("listeAbonnes");
+try{
+const lignes=await appel("/rest/v1/abonnements?select=*&order=date_expiration.asc");
+if(!lignes.length){zone.innerHTML="<p>Aucun abonné pour le moment.</p>";return;}
+const maintenant=new Date();
+zone.innerHTML=lignes.map(a=>{
+const expire=new Date(a.date_expiration)<maintenant;
+const jours=Math.ceil((new Date(a.date_expiration)-maintenant)/86400000);
+return '<div class="item"><b>'+ech(a.telephone)+'</b> <span class="badge'+(expire?" rouge":"")+'">'+
+(expire?"Expiré":jours+" jour(s) restant(s)")+'</span><br>'+
+ech(a.formule)+(a.montant?" · "+ech(a.montant)+" $":"")+" · code "+ech(a.code)+
+"<br><small>Expire le "+dateLisible(a.date_expiration)+"</small>"+
+'<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(a.telephone)+'">Écrire sur WhatsApp</a></div>';
+}).join("");
+}catch(e){zone.innerHTML='<p class="err">Impossible de charger les abonnés.</p>';}
+}
+
+function genererCode(){
+const lettres="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+let s="";
+for(let i=0;i<6;i++)s+=lettres[Math.floor(Math.random()*lettres.length)];
+return "HKM-"+s;
+}
+
+document.getElementById("formAbo").addEventListener("submit",async e=>{
+e.preventDefault();
+const msg=document.getElementById("msgAbo"),btn=document.getElementById("btnAbo");
+const tel=v("aboTel").replace(/\s+/g,"");
+const sel=document.getElementById("aboFormule");
+const formule=sel.value;
+const mois=parseInt(document.getElementById("aboDuree").value);
+const montant=parseInt(sel.options[sel.selectedIndex].dataset.montant)*mois;
+const expiration=new Date();
+expiration.setMonth(expiration.getMonth()+mois);
+btn.disabled=true;btn.textContent="Création...";
+msg.innerHTML="";document.getElementById("resultatAbo").innerHTML="";
+try{
+let cree=null;
+for(let essai=0;essai<5&&!cree;essai++){
+const code=genererCode();
+try{
+const lignes=await appel("/rest/v1/abonnements",{method:"POST",
+headers:{...entetes(),"Prefer":"return=representation"},
+body:JSON.stringify({code:code,telephone:tel,formule:formule,montant:montant,
+date_expiration:expiration.toISOString(),statut:"actif"})});
+cree=lignes[0];
+}catch(err){if(essai===4)throw err;}
+}
+const texte="Bonjour, votre abonnement HKM Center Médical est activé.\nFormule : "+formule+
+"\nValable jusqu'au "+dateLisible(cree.date_expiration)+
+"\nVotre code d'activation : "+cree.code+
+"\nPour l'activer, allez sur henockkabe.github.io/hkm-center-medical, section Activer mon abonnement, avec votre numéro "+tel+" et ce code.";
+document.getElementById("resultatAbo").innerHTML=
+'<p class="ok">Code créé : '+ech(cree.code)+'<br>'+ech(formule)+' · '+montant+' $ · expire le '+dateLisible(cree.date_expiration)+'</p>'+
+'<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(tel)+'?text='+encodeURIComponent(texte)+'">Envoyer le code au patient sur WhatsApp</a>';
+e.target.reset();
+chargerAbonnes();
+}catch(err){
+msg.innerHTML='<p class="err">Création impossible. Vérifiez la connexion et réessayez.</p>';
+}
+btn.disabled=false;btn.textContent="Créer le code d'activation";
+});
+
+if(jeton)ouvrir();
+</script>
+</body>
+</html>
