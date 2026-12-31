@@ -11,16 +11,21 @@ header button{width:auto;margin:0;padding:8px 14px;background:#fff;color:#0b3d3a
 main{max-width:760px;margin:auto;padding:16px 16px 50px}
 .card{background:#fff;border-radius:20px;padding:20px;margin:16px 0;box-shadow:0 4px 18px rgba(0,0,0,.06)}
 label{display:block;font-weight:bold;margin:14px 0 6px}
-input,select{width:100%;box-sizing:border-box;padding:13px;border:1px solid #cfd8d3;border-radius:12px;font-size:16px}
+input,select,textarea{width:100%;box-sizing:border-box;padding:13px;border:1px solid #cfd8d3;border-radius:12px;font-size:16px}
 button{width:100%;padding:15px;border:0;border-radius:14px;background:#0b3d3a;color:#fff;font-size:16px;font-weight:bold;margin-top:16px}
 .ok{background:#e3f6ec;color:#0e6b3a;padding:14px;border-radius:12px;font-weight:bold}
 .err{background:#fde8e8;color:#a11;padding:14px;border-radius:12px;font-weight:bold}
 .item{border:1px solid #e3e8e4;border-radius:14px;padding:14px;margin:10px 0}
+.item.alerte{border:2px solid #d97706;background:#fff8ec}
 .item pre{white-space:pre-wrap;font-family:inherit;background:#f6f8f6;padding:10px;border-radius:10px}
 .badge{display:inline-block;background:#eef7f2;color:#0b3d3a;font-weight:bold;padding:3px 10px;border-radius:999px;font-size:13px}
 .badge.rouge{background:#fde8e8;color:#a11}
+.badge.orange{background:#fdeeda;color:#92580a}
+.badge.or{background:#fdf3d7;color:#7a5b00}
 a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decoration:none;font-weight:bold;padding:13px;border-radius:12px;margin-top:10px}
-button.petit{width:auto;padding:9px 14px;font-size:14px;margin-top:10px}
+a.wa.orange{background:#d97706}
+button.petit{width:auto;padding:9px 14px;font-size:14px;margin-top:10px;margin-right:8px}
+.historique{display:none;background:#f6f8f6;border-radius:12px;padding:12px;margin-top:10px}
 #app{display:none}
 </style>
 </head>
@@ -39,6 +44,7 @@ button.petit{width:auto;padding:9px 14px;font-size:14px;margin-top:10px}
 </div>
 
 <div id="app">
+
 <div class="card">
 <h2>Nouvel abonnement</h2>
 <div id="msgAbo"></div>
@@ -68,11 +74,44 @@ button.petit{width:auto;padding:9px 14px;font-size:14px;margin-top:10px}
 </div>
 
 <div class="card">
+<h2>Enregistrer un médecin</h2>
+<div id="msgMed"></div>
+<form id="formMed">
+<label>Nom complet *</label><input id="medNom" required placeholder="Ex. : Dr Marie Ilunga">
+<label>Spécialité *</label>
+<select id="medSpec">
+<option>Médecine interne</option><option>Gynécologie</option><option>Pédiatrie</option>
+<option>Chirurgie</option><option>Cardiologie</option><option>Dermatologie</option>
+<option>Ophtalmologie</option><option>ORL</option><option>Neurologie</option>
+<option>Psychiatrie</option><option>Urologie</option><option>Autre</option>
+</select>
+<label>Numéro d'ordre (CNOM) *</label><input id="medOrdre" required placeholder="Numéro d'inscription à l'Ordre">
+<label>Téléphone WhatsApp *</label><input id="medTel" type="tel" required placeholder="Ex. : 0812345678">
+<label>Email</label><input id="medEmail" type="email">
+<label>Structure / lieu d'exercice</label><input id="medStructure" placeholder="Ex. : Clinique Ngaliema">
+<label>Adresse (commune, avenue)</label><input id="medAdresse" placeholder="Ex. : Gombe, av. de la Justice">
+<label>Horaires de disponibilité</label><input id="medHoraires" placeholder="Ex. : Lun-Ven 8h-16h">
+<label>Années d'expérience</label><input id="medExp" type="number" min="0">
+<label>Statut</label>
+<select id="medStatut">
+<option value="en attente">En attente de vérification</option>
+<option value="validé">Validé</option>
+</select>
+<button type="submit" id="btnMed">Enregistrer le médecin</button>
+</form>
+</div>
+
+<div class="card">
+<h2>Médecins enregistrés</h2>
+<div id="listeMedecins">Chargement...</div>
+</div>
+
+<div class="card">
 <h2>Abonnés</h2>
 <div id="listeAbonnes">Chargement...</div>
 </div>
-</div>
 
+</div>
 </main>
 <script>
 const URL_SB="https://zbopudvmtqgthckrnkfh.supabase.co";
@@ -80,6 +119,7 @@ const CLE="sb_publishable_TrU6HxNVSehDIdY9ysgYew_YA6cgdFn";
 const v=id=>document.getElementById(id).value.trim();
 const ech=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let jeton=localStorage.getItem("hkm_admin_jeton")||"";
+let demandes=[],medecins=[];
 
 function entetes(){return {"apikey":CLE,"Authorization":"Bearer "+jeton,"Content-Type":"application/json"};}
 function dateLisible(brute){
@@ -87,20 +127,23 @@ const d=new Date(brute);
 return isNaN(d)?brute:d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
 }
 function numeroWa(tel){
-let n=tel.replace(/\D/g,"");
+let n=String(tel).replace(/\D/g,"");
 if(n.startsWith("0"))n="243"+n.slice(1);
 return n;
 }
-function sortir(){
-localStorage.removeItem("hkm_admin_jeton");
-location.reload();
-}
+function sortir(){localStorage.removeItem("hkm_admin_jeton");location.reload();}
 async function appel(chemin,options={}){
 const r=await fetch(URL_SB+chemin,{...options,headers:{...entetes(),...(options.headers||{})}});
 if(r.status===401){sortir();throw new Error("session");}
 if(!r.ok)throw new Error(r.status);
 const t=await r.text();
 return t?JSON.parse(t):null;
+}
+function genererCode(prefixe){
+const lettres="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+let s="";
+for(let i=0;i<6;i++)s+=lettres[Math.floor(Math.random()*lettres.length)];
+return prefixe+s;
 }
 
 document.getElementById("formLogin").addEventListener("submit",async e=>{
@@ -109,41 +152,128 @@ const msg=document.getElementById("msgLogin"),btn=document.getElementById("btnLo
 btn.disabled=true;btn.textContent="Connexion...";
 try{
 const r=await fetch(URL_SB+"/auth/v1/token?grant_type=password",{
-method:"POST",
-headers:{"apikey":CLE,"Content-Type":"application/json"},
+method:"POST",headers:{"apikey":CLE,"Content-Type":"application/json"},
 body:JSON.stringify({email:v("email"),password:document.getElementById("mdp").value})});
 if(!r.ok)throw new Error(r.status);
 const data=await r.json();
 jeton=data.access_token;
 localStorage.setItem("hkm_admin_jeton",jeton);
 ouvrir();
-}catch(err){
-msg.innerHTML='<p class="err">Connexion refusée. Vérifiez l\'email et le mot de passe.</p>';
-}
+}catch(err){msg.innerHTML='<p class="err">Connexion refusée. Vérifiez l\'email et le mot de passe.</p>';}
 btn.disabled=false;btn.textContent="Se connecter";
 });
 
-function ouvrir(){
+async function ouvrir(){
 document.getElementById("carteLogin").style.display="none";
 document.getElementById("app").style.display="block";
 document.getElementById("btnSortie").style.display="block";
+await chargerMedecins();
 chargerDemandes();
 chargerAbonnes();
 }
 
+async function chargerMedecins(){
+const zone=document.getElementById("listeMedecins");
+try{
+medecins=await appel("/rest/v1/medecins?select=*&order=created_at.desc");
+if(!medecins.length){zone.innerHTML="<p>Aucun médecin enregistré pour le moment.</p>";return;}
+zone.innerHTML=medecins.map(m=>{
+const reco=demandes.filter(d=>d.medecin_recommandeur&&
+d.medecin_recommandeur.toLowerCase().includes(m.nom.toLowerCase().replace(/^dr\.?\s*/,""))).length;
+const badge=m.statut==="validé"?"":(m.statut==="suspendu"?" rouge":" orange");
+return '<div class="item"><b>'+ech(m.nom)+'</b> <span class="badge'+badge+'">'+ech(m.statut)+'</span>'+
+(reco?' <span class="badge or">'+reco+' recommandation(s)</span>':"")+"<br>"+
+ech(m.specialite)+" · Ordre n° "+ech(m.numero_ordre)+"<br>"+ech(m.telephone)+
+(m.structure?"<br>"+ech(m.structure):"")+(m.adresse?" · "+ech(m.adresse):"")+
+(m.horaires?"<br><small>"+ech(m.horaires)+"</small>":"")+
+(m.experience?"<br><small>"+ech(m.experience)+" an(s) d'expérience</small>":"")+
+'<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(m.telephone)+'">Écrire au médecin sur WhatsApp</a>'+
+(m.statut!=="validé"?'<button class="petit" onclick="changerStatutMed(\''+m.id+'\',\'validé\')">Valider</button>':"")+
+(m.statut!=="suspendu"?'<button class="petit" onclick="changerStatutMed(\''+m.id+'\',\'suspendu\')">Suspendre</button>':"")+
+"</div>";
+}).join("");
+}catch(e){zone.innerHTML='<p class="err">Impossible de charger les médecins.</p>';}
+}
+async function changerStatutMed(id,statut){
+try{
+await appel("/rest/v1/medecins?id=eq."+id,{method:"PATCH",body:JSON.stringify({statut:statut})});
+await chargerMedecins();chargerDemandes();
+}catch(e){alert("Modification impossible.");}
+}
+
+document.getElementById("formMed").addEventListener("submit",async e=>{
+e.preventDefault();
+const msg=document.getElementById("msgMed"),btn=document.getElementById("btnMed");
+btn.disabled=true;btn.textContent="Enregistrement...";msg.innerHTML="";
+try{
+await appel("/rest/v1/medecins",{method:"POST",body:JSON.stringify({
+code:genererCode("HKM-MED-"),nom:v("medNom"),specialite:v("medSpec"),
+numero_ordre:v("medOrdre"),telephone:v("medTel").replace(/\s+/g,""),
+email:v("medEmail")||null,structure:v("medStructure")||null,
+adresse:v("medAdresse")||null,horaires:v("medHoraires")||null,
+experience:v("medExp")?parseInt(v("medExp")):null,statut:v("medStatut")})});
+msg.innerHTML='<p class="ok">Médecin enregistré : '+ech(v("medNom"))+'</p>';
+e.target.reset();
+await chargerMedecins();chargerDemandes();
+}catch(err){msg.innerHTML='<p class="err">Enregistrement impossible. Vérifiez la connexion et réessayez.</p>';}
+btn.disabled=false;btn.textContent="Enregistrer le médecin";
+});
+
 async function chargerDemandes(){
 const zone=document.getElementById("listeDemandes");
 try{
-const lignes=await appel("/rest/v1/demandes?select=*&order=created_at.desc&limit=50");
-if(!lignes.length){zone.innerHTML="<p>Aucune demande pour le moment.</p>";return;}
-zone.innerHTML=lignes.map(d=>
-'<div class="item"><b>'+ech(d.nom)+'</b> <span class="badge">'+ech(d.statut)+'</span><br>'+
-ech(d.service)+' · '+ech(d.telephone)+'<br><small>'+dateLisible(d.created_at)+'</small>'+
-'<pre>'+ech(d.message)+'</pre>'+
-'<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(d.telephone)+'">Répondre sur WhatsApp</a>'+
-(d.statut!=="traité"?'<button class="petit" onclick="marquerTraite(\''+d.id+'\')">Marquer comme traité</button>':"")+
-"</div>").join("");
+demandes=await appel("/rest/v1/demandes?select=*&order=created_at.desc&limit=200");
+chargerMedecins();
+if(!demandes.length){zone.innerHTML="<p>Aucune demande pour le moment.</p>";return;}
+const valides=medecins.filter(m=>m.statut==="validé");
+zone.innerHTML=demandes.map(d=>{
+const med=medecins.find(m=>m.id===d.medecin_id);
+const anciennes=demandes.filter(x=>x.telephone===d.telephone&&x.id!==d.id);
+let html='<div class="item"><b>'+ech(d.nom)+'</b> <span class="badge">'+ech(d.statut)+'</span>'+
+(d.medecin_recommandeur?' <span class="badge or">Recommandé par '+ech(d.medecin_recommandeur)+'</span>':"")+"<br>"+
+ech(d.service)+" · "+ech(d.telephone)+"<br><small>"+dateLisible(d.created_at)+"</small>"+
+"<pre>"+ech(d.message)+"</pre>";
+if(med){
+const fiche="Bonjour "+med.nom+", HKM Center Médical vous assigne un patient.\nPatient : "+d.nom+
+"\nTéléphone : "+d.telephone+"\nService : "+d.service+"\nFiche :\n"+d.message;
+const info="Bonjour "+d.nom+", votre demande HKM est prise en charge par "+med.nom+
+" ("+med.specialite+")"+(med.structure?", "+med.structure:"")+(med.adresse?", "+med.adresse:"")+
+".\nSon numéro WhatsApp : "+med.telephone+(med.horaires?"\nDisponibilités : "+med.horaires:"");
+html+='<p><b>Prise en charge :</b> '+ech(med.nom)+" ("+ech(med.specialite)+")</p>"+
+'<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(med.telephone)+'?text='+encodeURIComponent(fiche)+'">Envoyer la fiche au médecin</a>'+
+'<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(d.telephone)+'?text='+encodeURIComponent(info)+'">Prévenir le patient</a>';
+}else if(valides.length){
+html+='<label>Assigner à un médecin</label><select id="sel-'+d.id+'">'+
+valides.map(m=>'<option value="'+m.id+'">'+ech(m.nom)+" · "+ech(m.specialite)+"</option>").join("")+
+'</select><button class="petit" onclick="assigner(\''+d.id+'\')">Assigner</button>';
+}else{
+html+="<p><small>Aucun médecin validé pour le moment.</small></p>";
+}
+html+='<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(d.telephone)+'">Répondre sur WhatsApp</a>';
+if(anciennes.length){
+html+='<button class="petit" onclick="basculerHistorique(\''+d.id+'\')">Voir l\'historique ('+anciennes.length+')</button>'+
+'<div class="historique" id="hist-'+d.id+'">'+
+anciennes.map(x=>"<p><b>"+ech(x.service)+"</b> · "+dateLisible(x.created_at)+" · "+ech(x.statut)+"</p><pre>"+ech(x.message)+"</pre>").join("")+
+"</div>";
+}
+if(d.statut!=="traité"){
+html+='<button class="petit" onclick="marquerTraite(\''+d.id+'\')">Marquer comme traité</button>';
+}
+return html+"</div>";
+}).join("");
 }catch(e){zone.innerHTML='<p class="err">Impossible de charger les demandes.</p>';}
+}
+function basculerHistorique(id){
+const el=document.getElementById("hist-"+id);
+el.style.display=el.style.display==="block"?"none":"block";
+}
+async function assigner(id){
+const medecinId=document.getElementById("sel-"+id).value;
+try{
+await appel("/rest/v1/demandes?id=eq."+id,{method:"PATCH",
+body:JSON.stringify({medecin_id:medecinId,statut:"en prise en charge"})});
+chargerDemandes();
+}catch(e){alert("Assignation impossible.");}
 }
 async function marquerTraite(id){
 try{
@@ -159,22 +289,26 @@ const lignes=await appel("/rest/v1/abonnements?select=*&order=date_expiration.as
 if(!lignes.length){zone.innerHTML="<p>Aucun abonné pour le moment.</p>";return;}
 const maintenant=new Date();
 zone.innerHTML=lignes.map(a=>{
-const expire=new Date(a.date_expiration)<maintenant;
 const jours=Math.ceil((new Date(a.date_expiration)-maintenant)/86400000);
-return '<div class="item"><b>'+ech(a.telephone)+'</b> <span class="badge'+(expire?" rouge":"")+'">'+
-(expire?"Expiré":jours+" jour(s) restant(s)")+'</span><br>'+
+const expire=jours<0, bientot=!expire&&jours<=7;
+const badge=expire?" rouge":(bientot?" orange":"");
+const texteBadge=expire?"Expiré depuis "+Math.abs(jours)+" jour(s)":jours+" jour(s) restant(s)";
+let html='<div class="item'+(expire||bientot?" alerte":"")+'"><b>'+ech(a.telephone)+
+'</b> <span class="badge'+badge+'">'+texteBadge+"</span><br>"+
 ech(a.formule)+(a.montant?" · "+ech(a.montant)+" $":"")+" · code "+ech(a.code)+
-"<br><small>Expire le "+dateLisible(a.date_expiration)+"</small>"+
-'<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(a.telephone)+'">Écrire sur WhatsApp</a></div>';
+"<br><small>Expire le "+dateLisible(a.date_expiration)+"</small>";
+if(expire||bientot){
+const relance="Bonjour, votre abonnement HKM Center Médical ("+a.formule+") "+
+(expire?"a expiré le ":"expire le ")+dateLisible(a.date_expiration)+
+". Pour continuer à bénéficier des consultations, pensez à renouveler. "+
+"Répondez à ce message et nous vous enverrons votre nouveau code d'activation.";
+html+='<a class="wa orange" target="_blank" href="https://wa.me/'+numeroWa(a.telephone)+
+'?text='+encodeURIComponent(relance)+'">Relancer pour renouvellement</a>';
+}
+html+='<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(a.telephone)+'">Écrire sur WhatsApp</a></div>';
+return html;
 }).join("");
 }catch(e){zone.innerHTML='<p class="err">Impossible de charger les abonnés.</p>';}
-}
-
-function genererCode(){
-const lettres="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-let s="";
-for(let i=0;i<6;i++)s+=lettres[Math.floor(Math.random()*lettres.length)];
-return "HKM-"+s;
 }
 
 document.getElementById("formAbo").addEventListener("submit",async e=>{
@@ -192,11 +326,10 @@ msg.innerHTML="";document.getElementById("resultatAbo").innerHTML="";
 try{
 let cree=null;
 for(let essai=0;essai<5&&!cree;essai++){
-const code=genererCode();
 try{
 const lignes=await appel("/rest/v1/abonnements",{method:"POST",
 headers:{"Prefer":"return=representation"},
-body:JSON.stringify({code:code,telephone:tel,formule:formule,montant:montant,
+body:JSON.stringify({code:genererCode("HKM-"),telephone:tel,formule:formule,montant:montant,
 date_expiration:expiration.toISOString(),statut:"actif"})});
 cree=lignes[0];
 }catch(err){if(essai===4)throw err;}
@@ -206,13 +339,11 @@ const texte="Bonjour, votre abonnement HKM Center Médical est activé.\nFormule
 "\nVotre code d'activation : "+cree.code+
 "\nPour l'activer, allez sur henockkabe.github.io/hkm-center-medical, section Activer mon abonnement, avec votre numéro "+tel+" et ce code.";
 document.getElementById("resultatAbo").innerHTML=
-'<p class="ok">Code créé : '+ech(cree.code)+'<br>'+ech(formule)+' · '+montant+' $ · expire le '+dateLisible(cree.date_expiration)+'</p>'+
+'<p class="ok">Code créé : '+ech(cree.code)+"<br>"+ech(formule)+" · "+montant+" $ · expire le "+dateLisible(cree.date_expiration)+"</p>"+
 '<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(tel)+'?text='+encodeURIComponent(texte)+'">Envoyer le code au patient sur WhatsApp</a>';
 e.target.reset();
 chargerAbonnes();
-}catch(err){
-msg.innerHTML='<p class="err">Création impossible. Vérifiez la connexion et réessayez.</p>';
-}
+}catch(err){msg.innerHTML='<p class="err">Création impossible. Vérifiez la connexion et réessayez.</p>';}
 btn.disabled=false;btn.textContent="Créer le code d'activation";
 });
 
