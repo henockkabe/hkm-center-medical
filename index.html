@@ -23,7 +23,6 @@ button{width:100%;padding:16px;border:0;border-radius:14px;background:#0b3d3a;co
 .item{border:1px solid #e3e8e4;border-radius:14px;padding:14px;margin:10px 0}
 .item pre{white-space:pre-wrap;font-family:inherit;background:#f6f8f6;padding:10px;border-radius:10px}
 .badge{display:inline-block;background:#eef7f2;color:#0b3d3a;font-weight:bold;padding:3px 10px;border-radius:999px;font-size:13px}
-.badge.orange{background:#fdeeda;color:#92580a}
 .alerte{background:#fff8ec;border:2px solid #d97706;border-radius:14px;padding:14px;font-weight:bold}
 .prix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .prix div{background:#eef7f2;border-radius:14px;padding:14px}
@@ -57,7 +56,7 @@ a.wa.orange{background:#d97706}
 <label>Nom complet *</label><input id="nom" required>
 <label>Âge</label><input id="age" type="number" min="0" max="130">
 <label>Sexe</label><select id="sexe"><option value="">Non précisé</option><option>Femme</option><option>Homme</option></select>
-<label>Téléphone 【entity-WhatsApp¦canonical_name=WhatsApp】 *</label><input id="telephone" type="tel" required placeholder="Ex. : 0825375265">
+<label>Téléphone Whats&#65;pp *</label><input id="telephone" type="tel" required placeholder="Ex. : 0825375265">
 <label>Service *</label>
 <select id="service" required>
 <option value="">Choisir un service</option>
@@ -86,13 +85,13 @@ a.wa.orange{background:#d97706}
 <div class="card">
 <h2>Abonnement</h2>
 <div class="prix">
-<div><b>5 $</b><br>Consultation à l'acte<br>Suivi 【entity-WhatsApp¦canonical_name=WhatsApp】 48 h</div>
+<div><b>5 $</b><br>Consultation à l'acte<br>Suivi Whats&#65;pp 48 h</div>
 <div><b>10 $/mois</b><br>Singleton<br>1 personne, illimité</div>
 <div><b>16 $/mois</b><br>Couple<br>2 personnes</div>
 <div><b>25 $/mois</b><br>Famille<br>Jusqu'à 5 personnes</div>
 </div>
 <p><b>M-Pesa :</b> 0825375265<br><b>Airtel Money :</b> 0995531577</p>
-<a class="wa" target="_blank" href="https://wa.me/243825375265?text=Bonjour%20HKM%20Center%20M%C3%A9dical%2C%20je%20viens%20de%20payer%20mon%20abonnement.%20Voici%20ma%20capture%20de%20preuve%20de%20paiement.%20Mon%20num%C3%A9ro%20%3A%20">Envoyer ma preuve de paiement sur 【entity-WhatsApp¦canonical_name=WhatsApp】</a>
+<a class="wa" target="_blank" href="https://wa.me/243825375265?text=Bonjour%20HKM%20Center%20M%C3%A9dical%2C%20je%20viens%20de%20payer%20mon%20abonnement.%20Voici%20ma%20capture%20de%20preuve%20de%20paiement.%20Mon%20num%C3%A9ro%20%3A%20">Envoyer ma preuve de paiement sur Whats&#65;pp</a>
 </div>
 
 <div class="card" id="carteActivation">
@@ -178,7 +177,7 @@ bloc+="<p><b>Votre médecin :</b> "+ech(m.nom)+" ("+ech(m.specialite)+")"+
 (m.horaires?"<br><small>"+ech(m.horaires)+"</small>":"")+"</p>"+
 '<a class="wa petit" target="_blank" href="https://wa.me/'+numeroWa(m.telephone)+
 '?text='+encodeURIComponent("Bonjour "+m.nom+", je suis votre patient HKM Center Médical. Je vous écris au sujet de ma demande en "+d.service+".")+
-'">Écrire à mon médecin sur WhatsApp</a>';
+'">Écrire à mon médecin sur Whats\u0041pp</a>';
 }else{
 bloc+="<p><small>En attente d'assignation d'un médecin par le centre.</small></p>";
 }
@@ -231,10 +230,10 @@ body:JSON.stringify({nom:nom,telephone:tel,service:service,message:fiche,
 medecin_recommandeur:recommandeur||null})});
 if(!r.ok)throw new Error(r.status);
 if(recommandeur)localStorage.setItem("hkm_recommandeur",recommandeur);
-msg.innerHTML='<p class="ok">Demande enregistrée. Dernière étape : appuyez sur le bouton vert ci-dessous pour l\'envoyer au centre sur WhatsApp.</p>';
+msg.innerHTML='<p class="ok">Demande enregistrée. Dernière étape : appuyez sur le bouton vert ci-dessous pour l\'envoyer au centre sur Whats\u0041pp.</p>';
 const texte="Bonjour HKM Center Médical, je viens d'envoyer une demande de rendez-vous sur le site.\nNom : "+nom+"\nTéléphone : "+tel+"\nService : "+service+
 (recommandeur?"\n⭐ Recommandé par : "+recommandeur:"")+"\n"+fiche;
-document.getElementById("wa").innerHTML='<a class="wa" target="_blank" href="https://wa.me/243825375265?text='+encodeURIComponent(texte)+'">📲 Envoyer ma demande sur WhatsApp</a>';
+document.getElementById("wa").innerHTML='<a class="wa" target="_blank" href="https://wa.me/243825375265?text='+encodeURIComponent(texte)+'">📲 Envoyer ma demande sur Whats\u0041pp</a>';
 e.target.reset();
 if(recommandeur)document.getElementById("recommandeur").value=recommandeur;
 const brut=localStorage.getItem("hkm_abonnement");
