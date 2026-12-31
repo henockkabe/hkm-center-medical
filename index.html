@@ -23,6 +23,9 @@ button{width:100%;padding:16px;border:0;border-radius:14px;background:#0b3d3a;co
 .prix div{background:#eef7f2;border-radius:14px;padding:14px}
 .prix b{font-size:20px;color:#0b3d3a}
 a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decoration:none;font-weight:bold;padding:18px;border-radius:14px;margin:14px 0;font-size:17px}
+.reco{background:#fdf3d7;border:2px solid #e3c565;border-radius:16px;padding:14px;margin-top:18px}
+.reco label{margin-top:0;color:#7a5b00}
+.reco p{margin:6px 0 10px;font-size:14px}
 </style>
 </head>
 <body>
@@ -57,6 +60,11 @@ a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decorati
 <label>Antécédents</label><textarea id="antecedents"></textarea>
 <label>Allergies</label><textarea id="allergies"></textarea>
 <label>Traitements en cours</label><textarea id="traitements"></textarea>
+<div class="reco">
+<label>⭐ Nom du médecin qui vous a recommandé HKM</label>
+<p>Un médecin vous a conseillé notre application ? Écrivez son nom ici, cela nous aide à le remercier et à mieux coordonner votre prise en charge avec lui. Facultatif.</p>
+<input id="recommandeur" placeholder="Ex. : Dr Marie Ilunga">
+</div>
 <button type="submit" id="btnEnvoi">Envoyer ma demande</button>
 </form>
 </div>
@@ -116,6 +124,9 @@ const data=await r.json();
 return (Array.isArray(data)&&data.length>0)?data[0]:null;
 }
 
+const recoGarde=localStorage.getItem("hkm_recommandeur");
+if(recoGarde)document.getElementById("recommandeur").value=recoGarde;
+
 (async()=>{
 try{
 const brut=localStorage.getItem("hkm_abonnement");
@@ -138,6 +149,7 @@ document.getElementById("formDemande").addEventListener("submit",async e=>{
 e.preventDefault();
 const msg=document.getElementById("msg1"),btn=document.getElementById("btnEnvoi");
 btn.disabled=true;btn.textContent="Envoi...";
+const recommandeur=v("recommandeur");
 const fiche=["Âge : "+(v("age")||"Non précisé"),"Sexe : "+(v("sexe")||"Non précisé"),
 "Plainte principale : "+v("plainte"),"Depuis quand : "+v("depuis"),
 "Symptômes associés : "+(v("symptomes")||"Non précisé"),
@@ -147,12 +159,16 @@ const fiche=["Âge : "+(v("age")||"Non précisé"),"Sexe : "+(v("sexe")||"Non pr
 const nom=v("nom"),tel=v("telephone"),service=v("service");
 try{
 const r=await fetch(URL_SB+"/rest/v1/demandes",{method:"POST",headers:entetes,
-body:JSON.stringify({nom:nom,telephone:tel,service:service,message:fiche})});
+body:JSON.stringify({nom:nom,telephone:tel,service:service,message:fiche,
+medecin_recommandeur:recommandeur||null})});
 if(!r.ok)throw new Error(r.status);
+if(recommandeur)localStorage.setItem("hkm_recommandeur",recommandeur);
 msg.innerHTML='<p class="ok">Demande enregistrée. Dernière étape : appuyez sur le bouton vert ci-dessous pour l\'envoyer au centre sur WhatsApp.</p>';
-const texte="Bonjour HKM Center Médical, je viens d'envoyer une demande de rendez-vous sur le site.\nNom : "+nom+"\nTéléphone : "+tel+"\nService : "+service+"\n"+fiche;
+const texte="Bonjour HKM Center Médical, je viens d'envoyer une demande de rendez-vous sur le site.\nNom : "+nom+"\nTéléphone : "+tel+"\nService : "+service+
+(recommandeur?"\n⭐ Recommandé par : "+recommandeur:"")+"\n"+fiche;
 document.getElementById("wa").innerHTML='<a class="wa" target="_blank" href="https://wa.me/243825375265?text='+encodeURIComponent(texte)+'">📲 Envoyer ma demande sur WhatsApp</a>';
 e.target.reset();
+if(recommandeur)document.getElementById("recommandeur").value=recommandeur;
 document.getElementById("msg1").scrollIntoView({behavior:"smooth",block:"center"});
 }catch(err){msg.innerHTML='<p class="err">Envoi impossible. Vérifiez votre connexion et réessayez, ou appelez le 0825375265.</p>';}
 btn.disabled=false;btn.textContent="Envoyer ma demande";
@@ -162,7 +178,7 @@ document.getElementById("formCode").addEventListener("submit",async e=>{
 e.preventDefault();
 const msg=document.getElementById("msg2"),btn=document.getElementById("btnCode");
 const tel=v("aboTel").replace(/\s+/g,""),code=v("aboCode").toUpperCase().replace(/\s+/g,"");
-if(!tel||!code){msg.innerHTML='<p class="err">Veuillez saisir votre numéro et votre code, puis réessayer.</p>';return;}
+if(!tel||!code){msg.innerHTML='<p class="err">Veuillez saisir votre numéro et votre code, puis réessayez.</p>';return;}
 btn.disabled=true;btn.textContent="Vérification...";
 try{
 const ligne=await verifier(tel,code);
