@@ -22,7 +22,7 @@ button{width:100%;padding:16px;border:0;border-radius:14px;background:#0b3d3a;co
 .prix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .prix div{background:#eef7f2;border-radius:14px;padding:14px}
 .prix b{font-size:20px;color:#0b3d3a}
-a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decoration:none;font-weight:bold;padding:16px;border-radius:14px;margin-top:14px}
+a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decoration:none;font-weight:bold;padding:18px;border-radius:14px;margin:14px 0;font-size:17px}
 </style>
 </head>
 <body>
@@ -35,6 +35,7 @@ a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decorati
 <div class="card">
 <h2>Demande de rendez-vous</h2>
 <div id="msg1"></div>
+<div id="wa"></div>
 <form id="formDemande">
 <label>Nom complet *</label><input id="nom" required>
 <label>Âge</label><input id="age" type="number" min="0" max="130">
@@ -58,7 +59,6 @@ a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decorati
 <label>Traitements en cours</label><textarea id="traitements"></textarea>
 <button type="submit" id="btnEnvoi">Envoyer ma demande</button>
 </form>
-<div id="wa"></div>
 </div>
 
 <div class="card">
@@ -116,8 +116,6 @@ const data=await r.json();
 return (Array.isArray(data)&&data.length>0)?data[0]:null;
 }
 
-// Au chargement : si une activation est enregistrée sur ce téléphone,
-// on la réaffiche et on la revérifie en silence dans Supabase.
 (async()=>{
 try{
 const brut=localStorage.getItem("hkm_abonnement");
@@ -133,7 +131,7 @@ afficherBandeau(maj);
 localStorage.removeItem("hkm_abonnement");
 location.reload();
 }
-}catch(e){/* hors ligne : on garde l'affichage enregistré */}
+}catch(e){}
 })();
 
 document.getElementById("formDemande").addEventListener("submit",async e=>{
@@ -146,14 +144,16 @@ const fiche=["Âge : "+(v("age")||"Non précisé"),"Sexe : "+(v("sexe")||"Non pr
 "Antécédents : "+(v("antecedents")||"Non précisé"),
 "Allergies : "+(v("allergies")||"Non précisé"),
 "Traitements en cours : "+(v("traitements")||"Non précisé")].join("\n");
+const nom=v("nom"),tel=v("telephone"),service=v("service");
 try{
 const r=await fetch(URL_SB+"/rest/v1/demandes",{method:"POST",headers:entetes,
-body:JSON.stringify({nom:v("nom"),telephone:v("telephone"),service:v("service"),message:fiche})});
+body:JSON.stringify({nom:nom,telephone:tel,service:service,message:fiche})});
 if(!r.ok)throw new Error(r.status);
-msg.innerHTML='<p class="ok">Demande envoyée. Le centre vous contactera sur WhatsApp.</p>';
-const texte="Bonjour HKM Center Médical, je viens d'envoyer une demande de rendez-vous sur le site.\nNom : "+v("nom")+"\nTéléphone : "+v("telephone")+"\nService : "+v("service")+"\n"+fiche;
-document.getElementById("wa").innerHTML='<a class="wa" target="_blank" href="https://wa.me/243825375265?text='+encodeURIComponent(texte)+'">Confirmer aussi sur WhatsApp</a>';
+msg.innerHTML='<p class="ok">Demande enregistrée. Dernière étape : appuyez sur le bouton vert ci-dessous pour l\'envoyer au centre sur WhatsApp.</p>';
+const texte="Bonjour HKM Center Médical, je viens d'envoyer une demande de rendez-vous sur le site.\nNom : "+nom+"\nTéléphone : "+tel+"\nService : "+service+"\n"+fiche;
+document.getElementById("wa").innerHTML='<a class="wa" target="_blank" href="https://wa.me/243825375265?text='+encodeURIComponent(texte)+'">📲 Envoyer ma demande sur WhatsApp</a>';
 e.target.reset();
+document.getElementById("msg1").scrollIntoView({behavior:"smooth",block:"center"});
 }catch(err){msg.innerHTML='<p class="err">Envoi impossible. Vérifiez votre connexion et réessayez, ou appelez le 0825375265.</p>';}
 btn.disabled=false;btn.textContent="Envoyer ma demande";
 });
