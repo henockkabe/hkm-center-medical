@@ -70,6 +70,7 @@ button.petit{width:auto;padding:9px 14px;font-size:14px;margin-top:10px;margin-r
 
 <div class="card">
 <h2>Demandes reçues</h2>
+<div id="msgDemandes"></div>
 <div id="listeDemandes">Chargement...</div>
 </div>
 
@@ -139,6 +140,13 @@ if(!r.ok)throw new Error(r.status);
 const t=await r.text();
 return t?JSON.parse(t):null;
 }
+async function modifier(chemin,donnees){
+const lignes=await appel(chemin,{method:"PATCH",
+headers:{"Prefer":"return=representation"},
+body:JSON.stringify(donnees)});
+if(!lignes||!lignes.length)throw new Error("aucune ligne modifiée");
+return lignes[0];
+}
 function genererCode(prefixe){
 const lettres="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 let s="";
@@ -196,9 +204,9 @@ ech(m.specialite)+" · Ordre n° "+ech(m.numero_ordre)+"<br>"+ech(m.telephone)+
 }
 async function changerStatutMed(id,statut){
 try{
-await appel("/rest/v1/medecins?id=eq."+id,{method:"PATCH",body:JSON.stringify({statut:statut})});
+await modifier("/rest/v1/medecins?id=eq."+id,{statut:statut});
 await chargerMedecins();chargerDemandes();
-}catch(e){alert("Modification impossible.");}
+}catch(e){alert("Modification impossible : aucune ligne n'a été modifiée dans la base. Vérifiez les règles de sécurité Supabase.");}
 }
 
 document.getElementById("formMed").addEventListener("submit",async e=>{
@@ -269,17 +277,27 @@ el.style.display=el.style.display==="block"?"none":"block";
 }
 async function assigner(id){
 const medecinId=document.getElementById("sel-"+id).value;
+const msg=document.getElementById("msgDemandes");
+msg.innerHTML="";
 try{
-await appel("/rest/v1/demandes?id=eq."+id,{method:"PATCH",
-body:JSON.stringify({medecin_id:medecinId,statut:"en prise en charge"})});
-chargerDemandes();
-}catch(e){alert("Assignation impossible.");}
+const ligne=await modifier("/rest/v1/demandes?id=eq."+id,
+{medecin_id:medecinId,statut:"en prise en charge"});
+const med=medecins.find(m=>m.id===medecinId);
+msg.innerHTML='<p class="ok">Assignation enregistrée : '+ech(ligne.nom)+
+' est pris en charge par '+ech(med?med.nom:"le médecin choisi")+
+'. Vous pouvez maintenant envoyer la fiche au médecin et prévenir le patient.</p>';
+await chargerDemandes();
+document.getElementById("msgDemandes").scrollIntoView({behavior:"smooth"});
+}catch(e){
+msg.innerHTML='<p class="err">Assignation NON enregistrée : la base n\'a modifié aucune ligne. '+
+'Ne prévenez pas encore le patient. Vérifiez les règles de sécurité Supabase.</p>';
+}
 }
 async function marquerTraite(id){
 try{
-await appel("/rest/v1/demandes?id=eq."+id,{method:"PATCH",body:JSON.stringify({statut:"traité"})});
+await modifier("/rest/v1/demandes?id=eq."+id,{statut:"traité"});
 chargerDemandes();
-}catch(e){alert("Modification impossible.");}
+}catch(e){alert("Modification impossible : aucune ligne n'a été modifiée dans la base.");}
 }
 
 async function chargerAbonnes(){
