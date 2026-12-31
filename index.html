@@ -19,10 +19,18 @@ button{width:100%;padding:16px;border:0;border-radius:14px;background:#0b3d3a;co
 .err{background:#fde8e8;color:#a11;padding:14px;border-radius:12px;font-weight:bold}
 #bandeau{display:none;background:#0e6b3a;color:#fff;border-radius:16px;padding:16px;margin:16px 0;font-weight:bold}
 #bandeau button{background:#fff;color:#0e6b3a;width:auto;padding:8px 14px;margin-top:10px;font-size:14px}
+#espace{display:none}
+.item{border:1px solid #e3e8e4;border-radius:14px;padding:14px;margin:10px 0}
+.item pre{white-space:pre-wrap;font-family:inherit;background:#f6f8f6;padding:10px;border-radius:10px}
+.badge{display:inline-block;background:#eef7f2;color:#0b3d3a;font-weight:bold;padding:3px 10px;border-radius:999px;font-size:13px}
+.badge.orange{background:#fdeeda;color:#92580a}
+.alerte{background:#fff8ec;border:2px solid #d97706;border-radius:14px;padding:14px;font-weight:bold}
 .prix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .prix div{background:#eef7f2;border-radius:14px;padding:14px}
 .prix b{font-size:20px;color:#0b3d3a}
 a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decoration:none;font-weight:bold;padding:18px;border-radius:14px;margin:14px 0;font-size:17px}
+a.wa.petit{padding:13px;font-size:15px}
+a.wa.orange{background:#d97706}
 .reco{background:#fdf3d7;border:2px solid #e3c565;border-radius:16px;padding:14px;margin-top:18px}
 .reco label{margin-top:0;color:#7a5b00}
 .reco p{margin:6px 0 10px;font-size:14px}
@@ -32,6 +40,12 @@ a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decorati
 <header><b>HKM Center Médical</b><span>Ouvert 24h/24 · 7j/7</span><a href="tel:0825375265">0825375265</a></header>
 <main>
 <div id="bandeau"></div>
+
+<div class="card" id="espace">
+<h2>Mon espace patient</h2>
+<div id="espaceContenu">Chargement de votre espace...</div>
+</div>
+
 <h1>Un médecin, à toute heure.</h1>
 <p>Consultations 24h/24 et 7j/7 : médecine générale et interne, pédiatrie, gynécologie, neuropsychiatrie, orientation chirurgicale (diagnostic uniquement).</p>
 
@@ -43,7 +57,7 @@ a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decorati
 <label>Nom complet *</label><input id="nom" required>
 <label>Âge</label><input id="age" type="number" min="0" max="130">
 <label>Sexe</label><select id="sexe"><option value="">Non précisé</option><option>Femme</option><option>Homme</option></select>
-<label>Téléphone WhatsApp *</label><input id="telephone" type="tel" required placeholder="Ex. : 0825375265">
+<label>Téléphone 【entity-WhatsApp¦canonical_name=WhatsApp】 *</label><input id="telephone" type="tel" required placeholder="Ex. : 0825375265">
 <label>Service *</label>
 <select id="service" required>
 <option value="">Choisir un service</option>
@@ -72,18 +86,18 @@ a.wa{display:block;text-align:center;background:#128c4a;color:#fff;text-decorati
 <div class="card">
 <h2>Abonnement</h2>
 <div class="prix">
-<div><b>5 $</b><br>Consultation à l'acte<br>Suivi WhatsApp 48 h</div>
+<div><b>5 $</b><br>Consultation à l'acte<br>Suivi 【entity-WhatsApp¦canonical_name=WhatsApp】 48 h</div>
 <div><b>10 $/mois</b><br>Singleton<br>1 personne, illimité</div>
 <div><b>16 $/mois</b><br>Couple<br>2 personnes</div>
 <div><b>25 $/mois</b><br>Famille<br>Jusqu'à 5 personnes</div>
 </div>
 <p><b>M-Pesa :</b> 0825375265<br><b>Airtel Money :</b> 0995531577</p>
-<a class="wa" target="_blank" href="https://wa.me/243825375265?text=Bonjour%20HKM%20Center%20M%C3%A9dical%2C%20je%20viens%20de%20payer%20mon%20abonnement.%20Voici%20ma%20capture%20de%20preuve%20de%20paiement.%20Mon%20num%C3%A9ro%20%3A%20">Envoyer ma preuve de paiement sur WhatsApp</a>
+<a class="wa" target="_blank" href="https://wa.me/243825375265?text=Bonjour%20HKM%20Center%20M%C3%A9dical%2C%20je%20viens%20de%20payer%20mon%20abonnement.%20Voici%20ma%20capture%20de%20preuve%20de%20paiement.%20Mon%20num%C3%A9ro%20%3A%20">Envoyer ma preuve de paiement sur 【entity-WhatsApp¦canonical_name=WhatsApp】</a>
 </div>
 
 <div class="card" id="carteActivation">
 <h2>Activer mon abonnement</h2>
-<p>Vous avez reçu votre code d'activation ? Vérifiez ici que votre abonnement est bien actif. Il restera affiché sur ce téléphone.</p>
+<p>Vous avez reçu votre code d'activation ? Vérifiez ici que votre abonnement est bien actif. Il restera affiché sur ce téléphone, avec votre espace patient.</p>
 <div id="msg2"></div>
 <form id="formCode">
 <label>Numéro de téléphone</label><input id="aboTel" type="tel" placeholder="Ex. : 0825375265">
@@ -99,15 +113,21 @@ const URL_SB="https://zbopudvmtqgthckrnkfh.supabase.co";
 const CLE="sb_publishable_TrU6HxNVSehDIdY9ysgYew_YA6cgdFn";
 const entetes={"apikey":CLE,"Authorization":"Bearer "+CLE,"Content-Type":"application/json"};
 const v=id=>document.getElementById(id).value.trim();
+const ech=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function dateLisible(brute){
 const d=new Date(brute);
 return isNaN(d)?brute:d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
 }
+function numeroWa(tel){
+let n=String(tel).replace(/\D/g,"");
+if(n.startsWith("0"))n="243"+n.slice(1);
+return n;
+}
 function afficherBandeau(abo){
 const b=document.getElementById("bandeau");
 b.style.display="block";
-b.innerHTML="✓ Abonnement actif : "+abo.formule+"<br>Numéro : "+abo.telephone+"<br>Valable jusqu'au "+dateLisible(abo.date_expiration)+
+b.innerHTML="✓ Abonnement actif : "+ech(abo.formule)+"<br>Numéro : "+ech(abo.telephone)+"<br>Valable jusqu'au "+dateLisible(abo.date_expiration)+
 '<br><button type="button" onclick="deconnecter()">Se déconnecter de ce téléphone</button>';
 document.getElementById("carteActivation").style.display="none";
 document.getElementById("telephone").value=abo.telephone;
@@ -123,6 +143,53 @@ if(!r.ok)throw new Error(r.status);
 const data=await r.json();
 return (Array.isArray(data)&&data.length>0)?data[0]:null;
 }
+async function chargerEspace(tel,code){
+const zone=document.getElementById("espace");
+const contenu=document.getElementById("espaceContenu");
+zone.style.display="block";
+try{
+const r=await fetch(URL_SB+"/rest/v1/rpc/espace_patient",{method:"POST",headers:entetes,
+body:JSON.stringify({p_telephone:tel,p_code:code})});
+if(!r.ok)throw new Error(r.status);
+const data=await r.json();
+if(!data){zone.style.display="none";return;}
+const abo=data.abonnement;
+const jours=Math.ceil((new Date(abo.date_expiration)-new Date())/86400000);
+let html="<p><b>Formule "+ech(abo.formule)+"</b> · "+jours+" jour(s) restant(s)<br>"+
+"<small>Valable jusqu'au "+dateLisible(abo.date_expiration)+"</small></p>";
+if(jours<=7){
+const relance="Bonjour HKM Center Médical, mon abonnement "+abo.formule+
+" expire le "+dateLisible(abo.date_expiration)+". Je souhaite le renouveler. Mon numéro : "+abo.telephone;
+html+='<div class="alerte">⏳ Votre abonnement expire bientôt, le '+dateLisible(abo.date_expiration)+
+'. Renouvelez dès maintenant pour ne pas interrompre votre suivi.</div>'+
+'<a class="wa orange" target="_blank" href="https://wa.me/243825375265?text='+encodeURIComponent(relance)+'">Renouveler mon abonnement</a>';
+}
+html+="<h3>Mes demandes</h3>";
+if(!data.demandes.length){
+html+="<p>Vous n'avez pas encore envoyé de demande. Utilisez le formulaire ci-dessous, votre numéro est déjà rempli.</p>";
+}else{
+html+=data.demandes.map(d=>{
+let bloc='<div class="item"><b>'+ech(d.service)+'</b> <span class="badge">'+ech(d.statut)+"</span><br>"+
+"<small>"+dateLisible(d.created_at)+"</small><pre>"+ech(d.message)+"</pre>";
+if(d.medecin){
+const m=d.medecin;
+bloc+="<p><b>Votre médecin :</b> "+ech(m.nom)+" ("+ech(m.specialite)+")"+
+(m.structure?"<br>"+ech(m.structure):"")+(m.adresse?" · "+ech(m.adresse):"")+
+(m.horaires?"<br><small>"+ech(m.horaires)+"</small>":"")+"</p>"+
+'<a class="wa petit" target="_blank" href="https://wa.me/'+numeroWa(m.telephone)+
+'?text='+encodeURIComponent("Bonjour "+m.nom+", je suis votre patient HKM Center Médical. Je vous écris au sujet de ma demande en "+d.service+".")+
+'">Écrire à mon médecin sur WhatsApp</a>';
+}else{
+bloc+="<p><small>En attente d'assignation d'un médecin par le centre.</small></p>";
+}
+return bloc+"</div>";
+}).join("");
+}
+contenu.innerHTML=html;
+}catch(e){
+contenu.innerHTML="<p>Votre espace n'a pas pu se charger. Vérifiez votre connexion et actualisez la page.</p>";
+}
+}
 
 const recoGarde=localStorage.getItem("hkm_recommandeur");
 if(recoGarde)document.getElementById("recommandeur").value=recoGarde;
@@ -133,6 +200,7 @@ const brut=localStorage.getItem("hkm_abonnement");
 if(!brut)return;
 const abo=JSON.parse(brut);
 afficherBandeau(abo);
+chargerEspace(abo.telephone,abo.code);
 const frais=await verifier(abo.telephone,abo.code);
 if(frais){
 const maj={telephone:abo.telephone,code:abo.code,formule:frais.formule,date_expiration:frais.date_expiration};
@@ -169,6 +237,8 @@ const texte="Bonjour HKM Center Médical, je viens d'envoyer une demande de rend
 document.getElementById("wa").innerHTML='<a class="wa" target="_blank" href="https://wa.me/243825375265?text='+encodeURIComponent(texte)+'">📲 Envoyer ma demande sur WhatsApp</a>';
 e.target.reset();
 if(recommandeur)document.getElementById("recommandeur").value=recommandeur;
+const brut=localStorage.getItem("hkm_abonnement");
+if(brut){const abo=JSON.parse(brut);chargerEspace(abo.telephone,abo.code);}
 document.getElementById("msg1").scrollIntoView({behavior:"smooth",block:"center"});
 }catch(err){msg.innerHTML='<p class="err">Envoi impossible. Vérifiez votre connexion et réessayez, ou appelez le 0825375265.</p>';}
 btn.disabled=false;btn.textContent="Envoyer ma demande";
@@ -186,6 +256,7 @@ if(ligne){
 const abo={telephone:tel,code:code,formule:ligne.formule,date_expiration:ligne.date_expiration};
 localStorage.setItem("hkm_abonnement",JSON.stringify(abo));
 afficherBandeau(abo);
+chargerEspace(tel,code);
 window.scrollTo({top:0,behavior:"smooth"});
 }else{
 msg.innerHTML='<p class="err">Code ou numéro incorrect, ou abonnement expiré. Vérifiez et réessayez, ou contactez le centre au 0825375265.</p>';
