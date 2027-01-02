@@ -115,6 +115,7 @@ const CLE="sb_publishable_TrU6HxNVSehDIdY9ysgYew_YA6cgdFn";
 const entetes={"apikey":CLE,"Authorization":"Bearer "+CLE,"Content-Type":"application/json"};
 const v=id=>document.getElementById(id).value.trim();
 const ech=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let sessionPatient=null;
 
 function dateLisible(brute){
 const d=new Date(brute);
@@ -131,6 +132,11 @@ let s="";
 for(let i=0;i<6;i++)s+=lettres[Math.floor(Math.random()*lettres.length)];
 return "HKM-CONS-"+s;
 }
+function ouvrirChat(codeCons){
+if(!sessionPatient||!codeCons)return;
+localStorage.setItem("hkm_chat",JSON.stringify({tel:sessionPatient.tel,code:sessionPatient.code,cons:codeCons}));
+location.href="chat.html";
+}
 function afficherBandeau(abo){
 const b=document.getElementById("bandeau");
 b.style.display="block";
@@ -141,6 +147,7 @@ document.getElementById("telephone").value=abo.telephone;
 }
 function deconnecter(){
 localStorage.removeItem("hkm_abonnement");
+localStorage.removeItem("hkm_chat");
 location.reload();
 }
 async function verifier(tel,code){
@@ -151,6 +158,7 @@ const data=await r.json();
 return (Array.isArray(data)&&data.length>0)?data[0]:null;
 }
 async function chargerEspace(tel,code){
+sessionPatient={tel:tel,code:code};
 const zone=document.getElementById("espace");
 const contenu=document.getElementById("espaceContenu");
 zone.style.display="block";
@@ -190,10 +198,9 @@ bloc+="<p><b>Votre médecin :</b> "+ech(m.nom)+" ("+ech(m.specialite)+")"+
 }else{
 bloc+="<p><small>En attente d'assignation d'un médecin par le centre.</small></p>";
 }
-const texte="Bonjour HKM Center Médical, je vous écris au sujet de ma consultation "+
-(codeCons?codeCons+" ":"")+"("+d.service+").";
-bloc+='<a class="wa petit" target="_blank" href="https://wa.me/243825375265?text='+
-encodeURIComponent(texte)+'">Écrire à HKM au sujet de ma consultation</a>';
+if(codeCons){
+bloc+='<button type="button" onclick="ouvrirChat(\''+codeCons+'\')">💬 Conversation avec mon médecin</button>';
+}
 return bloc+"</div>";
 }).join("");
 }
