@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HKM Center Médical - Espace médecin</title>
+<style>
+body{font-family:system-ui,Arial,sans-serif;margin:0;background:#f6f1e7;color:#17302c}
+header{background:#0b3d3a;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+main{max-width:760px;margin:auto;padding:20px 16px 50px}
+.card{background:#fff;border-radius:20px;padding:20px;margin:18px 0;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+label{display:block;font-weight:bold;margin:14px 0 6px}
+input,textarea{width:100%;box-sizing:border-box;padding:13px;border:1px solid #cfd8d3;border-radius:12px;font-size:16px}
+button{width:100%;padding:15px;border:0;border-radius:14px;background:#0b3d3a;color:#fff;font-size:16px;font-weight:bold;margin-top:14px}
+button.secondaire{background:#eef7f2;color:#0b3d3a}
+.err{background:#fde8e8;color:#a11;padding:14px;border-radius:12px;font-weight:bold}
+.alerte{background:#fff8ec;border:2px solid #d97706;border-radius:14px;padding:14px;font-weight:bold}
+.item{border:1px solid #e3e8e4;border-radius:14px;padding:14px;margin:12px 0}
+.item pre{white-space:pre-wrap;font-family:inherit;background:#f6f8f6;padding:10px;border-radius:10px}
+.badge{display:inline-block;background:#eef7f2;color:#0b3d3a;font-weight:bold;padding:3px 10px;border-radius:999px;font-size:13px}
+.badge.or{background:#fdf3d7;color:#7a5b00}
+.chat{display:none;margin-top:12px;border-top:1px solid #e3e8e4;padding-top:12px}
+.bulle{max-width:85%;padding:10px 13px;border-radius:16px;margin:8px 0;white-space:pre-wrap}
+.bulle.moi{background:#0b3d3a;color:#fff;margin-left:auto}
+.bulle.autre{background:#eef2ef}
+.bulle small{display:block;opacity:.75;font-size:12px;margin-top:4px}
+</style>
+</head>
+<body>
+<header><b>HKM Center Médical</b><span>Espace médecin</span></header>
+<main>
+<div class="card" id="connexion">
+<h2>Connexion médecin</h2>
+<p>Entrez votre numéro de téléphone et votre code médecin HKM-MED, reçu du centre.</p>
+<div id="msg"></div>
+<form id="formMed">
+<label>Numéro de téléphone</label><input id="tel" type="tel" required placeholder="Ex. : 0825375265">
+<label>Code médecin</label><input id="code" required placeholder="HKM-MED-XXXXXX" style="text-transform:uppercase">
+<button type="submit" id="btn">Ouvrir mon espace</button>
+</form>
+</div>
+
+<div class="card" id="espace" style="display:none">
+<h2 id="titre"></h2>
+<div class="alerte">🔒 Charte HKM : les échanges avec vos patients se font uniquement ici, dans l'application. Ne donnez jamais votre numéro personnel, ne demandez jamais un paiement direct : tout passe par le centre. Le non-respect entraîne le retrait immédiat de la plateforme.</div>
+<button class="secondaire" type="button" onclick="charger()">Actualiser mes consultations</button>
+<div id="liste"></div>
+<button class="secondaire" type="button" onclick="deconnecter()">Se déconnecter de ce téléphone</button>
+</div>
+</main>
+<script>
+const URL_SB="https://zbopudvmtqgthckrnkfh.supabase.co";
+const CLE="sb_publishable_TrU6HxNVSehDIdY9ysgYew_YA6cgdFn";
+const entetes={"apikey":CLE,"Authorization":"Bearer "+CLE,"Content-Type":"application/json"};
+const ech=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let session=null;
+
+function normaliserTel(t){let n=String(t).replace(/\D/g,"");if(n.startsWith("243"))n="0"+n.slice(3);return n;}
+function dateHeure(b){const d=new Date(b);return isNaN(d)?b:d.toLocaleString("fr-FR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});}
+async function rpc(nom,params){
+const r=await fetch(URL_SB+"/rest/v1/rpc/"+nom,{method:"POST",headers:entetes,body:JSON.stringify(params)});
+if(!r.ok)throw new Error(r.status);
+return r.json();
+}
+function deconnecter(){localStorage.removeItem("hkm_medecin");location.reload();}
+
+async function charger(){
+if(!session)return;
+const liste=document.getElementById("liste");
+liste.innerHTML="<p>Chargement...</p>";
+try{
+const data=await rpc("espace_medecin",{p_tel:session.tel,p_code:session.code});
+if(!data){liste.innerHTML='<p class="err">Session expirée ou code invalide. Déconnectez-vous et reconnectez-vous.</p>';return;}
+document.getElementById("titre").textContent="Bonjour "+data.medecin.nom+" ("+data.medecin.specialite+")";
+if(!data.demandes.length){liste.innerHTML="<p>Aucune consultation ne vous est assignée pour le moment. Le centre vous préviendra dès qu'un patient vous sera confié.</p>";return;}
+liste.innerHTML=data.demandes.map(d=>{
+const c=d.code_consultation||"";
+return '<div class="item"><b>'+ech(d.patient)+'</b> · '+ech(d.service)+
+' <span class="badge">'+ech(d.statut)+'</span> <span class="badge or">'+ech(c)+'</span><br>'+
+'<small>'+dateHeure(d.created_at)+'</small><pre>'+ech(d.message)+'</pre>'+
+(d.recommandeur?'<p><small>⭐ Recommandé par : '+ech(d.recommandeur)+'</small></p>':'')+
+'<button type="button" onclick="ouvrirChat(\''+c+'\')">💬 Conversation avec le patient</button>'+
+'<div class="chat" id="chat-'+c+'"><div id="msgs-'+c+'">Chargement...</div>'+
+'<textarea id="saisie-'+c+'" rows="3" placeholder="Votre réponse au patient..."></textarea>'+
+'<button type="button" onclick="envoyer(\''+c+'\')">Envoyer</button></div></div>';
+}).join("");
+}catch(e){liste.innerHTML='<p class="err">Chargement impossible. Vérifiez votre connexion et actualisez.</p>';}
+}
+
+async function ouvrirChat(c){
+const zone=document.getElementById("chat-"+c);
+const ouvert=zone.style.display==="block";
+zone.style.display=ouvert?"none":"block";
+if(!ouvert)await afficherMessages(c);
+}
+async function afficherMessages(c){
+const zone=document.getElementById("msgs-"+c);
+try{
+const msgs=await rpc("messages_medecin",{p_tel:session.tel,p_code:session.code,p_cons:c});
+if(!msgs.length){zone.innerHTML="<p><small>Aucun message pour le moment. Vous pouvez écrire le premier.</small></p>";return;}
+zone.innerHTML=msgs.map(m=>{
+const moi=m.auteur==="medecin";
+const qui=moi?"Vous":(m.auteur==="admin"?"HKM Center Médical":"Patient");
+return '<div class="bulle '+(moi?"moi":"autre")+'">'+ech(m.contenu)+'<small>'+qui+' · '+dateHeure(m.created_at)+'</small></div>';
+}).join("");
+}catch(e){zone.innerHTML='<p class="err">Messages non chargés. Vérifiez votre connexion.</p>';}
+}
+async function envoyer(c){
+const saisie=document.getElementById("saisie-"+c);
+const texte=saisie.value.trim();
+if(!texte)return;
+saisie.disabled=true;
+try{
+const ok=await rpc("envoyer_message_medecin",{p_tel:session.tel,p_code:session.code,p_cons:c,p_contenu:texte});
+if(ok===true){saisie.value="";await afficherMessages(c);}
+else alert("Envoi refusé. Vérifiez votre connexion et réessayez.");
+}catch(e){alert("Envoi impossible. Vérifiez votre connexion et réessayez.");}
+saisie.disabled=false;
+}
+
+document.getElementById("formMed").addEventListener("submit",async e=>{
+e.preventDefault();
+const tel=normaliserTel(document.getElementById("tel").value);
+const code=document.getElementById("code").value.trim().toUpperCase().replace(/\s+/g,"");
+const btn=document.getElementById("btn"),msg=document.getElementById("msg");
+btn.disabled=true;btn.textContent="Vérification...";
+try{
+const data=await rpc("espace_medecin",{p_tel:tel,p_code:code});
+if(data){
+session={tel:tel,code:code};
+localStorage.setItem("hkm_medecin",JSON.stringify(session));
+document.getElementById("connexion").style.display="none";
+document.getElementById("espace").style.display="block";
+charger();
+}else{
+msg.innerHTML='<p class="err">Numéro ou code médecin incorrect. Vérifiez et réessayez, ou contactez le centre au 0825375265.</p>';
+}
+}catch(err){msg.innerHTML='<p class="err">La vérification n\'a pas abouti. Vérifiez votre connexion et réessayez.</p>';}
+btn.disabled=false;btn.textContent="Ouvrir mon espace";
+});
+
+try{
+const brut=localStorage.getItem("hkm_medecin");
+if(brut){
+session=JSON.parse(brut);
+document.getElementById("connexion").style.display="none";
+document.getElementById("espace").style.display="block";
+charger();
+}
+}catch(e){}
+</script>
+</body>
+</html>
