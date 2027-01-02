@@ -237,19 +237,29 @@ const valides=medecins.filter(m=>m.statut==="validé");
 zone.innerHTML=demandes.map(d=>{
 const med=medecins.find(m=>m.id===d.medecin_id);
 const anciennes=demandes.filter(x=>x.telephone===d.telephone&&x.id!==d.id);
-let html='<div class="item"><b>'+ech(d.nom)+'</b> <span class="badge">'+ech(d.statut)+'</span>'+
+const code=d.code_consultation||"sans code";
+let html='<div class="item"><b>'+ech(d.nom)+'</b> <span class="badge">'+ech(d.statut)+'</span> '+
+'<span class="badge or">'+ech(code)+'</span>'+
 (d.medecin_recommandeur?' <span class="badge or">Recommandé par '+ech(d.medecin_recommandeur)+'</span>':"")+"<br>"+
 ech(d.service)+" · "+ech(d.telephone)+"<br><small>"+dateLisible(d.created_at)+"</small>"+
 "<pre>"+ech(d.message)+"</pre>";
 if(med){
-const fiche="Bonjour "+med.nom+", HKM Center Médical vous assigne un patient.\nPatient : "+d.nom+
-"\nTéléphone : "+d.telephone+"\nService : "+d.service+"\nFiche :\n"+d.message;
+const fiche="Bonjour "+med.nom+", HKM Center Médical vous assigne une consultation.\n"+
+"Code de consultation : "+code+
+"\nPatient : "+d.nom+
+"\nService : "+d.service+"\nFiche :\n"+d.message+
+"\n\nRappel HKM : merci de répondre uniquement via ce numéro HKM, en citant le code "+code+
+". Ne demandez aucun paiement au patient : tout règlement passe par HKM.";
 const info="Bonjour "+d.nom+", votre demande HKM est prise en charge par "+med.nom+
-" ("+med.specialite+")"+(med.structure?", "+med.structure:"")+(med.adresse?", "+med.adresse:"")+
-".\nSon numéro WhatsApp : "+med.telephone+(med.horaires?"\nDisponibilités : "+med.horaires:"");
+" ("+med.specialite+")."+
+"\nVotre code de consultation : "+code+
+(med.horaires?"\nDisponibilités du médecin : "+med.horaires:"")+
+"\n\nPour échanger avec votre médecin, répondez à ce numéro HKM en citant votre code."+
+"\nImportant : tout paiement se fait uniquement à HKM Center Médical. "+
+"Si quelqu'un vous demande de payer ailleurs, signalez-le nous immédiatement.";
 html+='<p><b>Prise en charge :</b> '+ech(med.nom)+" ("+ech(med.specialite)+")</p>"+
-'<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(med.telephone)+'?text='+encodeURIComponent(fiche)+'">Envoyer la fiche au médecin</a>'+
-'<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(d.telephone)+'?text='+encodeURIComponent(info)+'">Prévenir le patient</a>';
+'<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(med.telephone)+'?text='+encodeURIComponent(fiche)+'">Envoyer la fiche au médecin (sans numéro du patient)</a>'+
+'<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(d.telephone)+'?text='+encodeURIComponent(info)+'">Prévenir le patient (sans numéro du médecin)</a>';
 }else if(valides.length){
 html+='<label>Assigner à un médecin</label><select id="sel-'+d.id+'">'+
 valides.map(m=>'<option value="'+m.id+'">'+ech(m.nom)+" · "+ech(m.specialite)+"</option>").join("")+
@@ -257,7 +267,7 @@ valides.map(m=>'<option value="'+m.id+'">'+ech(m.nom)+" · "+ech(m.specialite)+"
 }else{
 html+="<p><small>Aucun médecin validé pour le moment.</small></p>";
 }
-html+='<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(d.telephone)+'">Répondre sur WhatsApp</a>';
+html+='<a class="wa" target="_blank" href="https://wa.me/'+numeroWa(d.telephone)+'">Répondre au patient sur WhatsApp (admin)</a>';
 if(anciennes.length){
 html+='<button class="petit" onclick="basculerHistorique(\''+d.id+'\')">Voir l\'historique ('+anciennes.length+')</button>'+
 '<div class="historique" id="hist-'+d.id+'">'+
@@ -278,13 +288,15 @@ el.style.display=el.style.display==="block"?"none":"block";
 async function assigner(id){
 const medecinId=document.getElementById("sel-"+id).value;
 const msg=document.getElementById("msgDemandes");
+const demande=demandes.find(d=>d.id===id);
+const code=(demande&&demande.code_consultation)||genererCode("HKM-CONS-");
 msg.innerHTML="";
 try{
 const ligne=await modifier("/rest/v1/demandes?id=eq."+id,
-{medecin_id:medecinId,statut:"en prise en charge"});
+{medecin_id:medecinId,statut:"en prise en charge",code_consultation:code});
 const med=medecins.find(m=>m.id===medecinId);
 msg.innerHTML='<p class="ok">Assignation enregistrée : '+ech(ligne.nom)+
-' est pris en charge par '+ech(med?med.nom:"le médecin choisi")+
+' ('+ech(code)+') est pris en charge par '+ech(med?med.nom:"le médecin choisi")+
 '. Vous pouvez maintenant envoyer la fiche au médecin et prévenir le patient.</p>';
 await chargerDemandes();
 document.getElementById("msgDemandes").scrollIntoView({behavior:"smooth"});
