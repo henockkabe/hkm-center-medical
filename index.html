@@ -23,6 +23,7 @@ button{width:100%;padding:16px;border:0;border-radius:14px;background:#0b3d3a;co
 .item{border:1px solid #e3e8e4;border-radius:14px;padding:14px;margin:10px 0}
 .item pre{white-space:pre-wrap;font-family:inherit;background:#f6f8f6;padding:10px;border-radius:10px}
 .badge{display:inline-block;background:#eef7f2;color:#0b3d3a;font-weight:bold;padding:3px 10px;border-radius:999px;font-size:13px}
+.badge.or{background:#fdf3d7;color:#7a5b00}
 .alerte{background:#fff8ec;border:2px solid #d97706;border-radius:14px;padding:14px;font-weight:bold}
 .prix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .prix div{background:#eef7f2;border-radius:14px;padding:14px}
@@ -91,6 +92,7 @@ a.wa.orange{background:#d97706}
 <div><b>25 $/mois</b><br>Famille<br>Jusqu'à 5 personnes</div>
 </div>
 <p><b>M-Pesa :</b> 0825375265<br><b>Airtel Money :</b> 0995531577</p>
+<p><b>Important :</b> tout paiement se fait uniquement à ces numéros HKM Center Médical. Si un médecin ou toute autre personne vous demande de payer ailleurs, signalez-le immédiatement au centre.</p>
 <a class="wa" target="_blank" href="https://wa.me/243825375265?text=Bonjour%20HKM%20Center%20M%C3%A9dical%2C%20je%20viens%20de%20payer%20mon%20abonnement.%20Voici%20ma%20capture%20de%20preuve%20de%20paiement.%20Mon%20num%C3%A9ro%20%3A%20">Envoyer ma preuve de paiement sur Whats&#65;pp</a>
 </div>
 
@@ -118,10 +120,16 @@ function dateLisible(brute){
 const d=new Date(brute);
 return isNaN(d)?brute:d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
 }
-function numeroWa(tel){
+function normaliserTel(tel){
 let n=String(tel).replace(/\D/g,"");
-if(n.startsWith("0"))n="243"+n.slice(1);
+if(n.startsWith("243"))n="0"+n.slice(3);
 return n;
+}
+function genererCodeConsultation(){
+const lettres="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+let s="";
+for(let i=0;i<6;i++)s+=lettres[Math.floor(Math.random()*lettres.length)];
+return "HKM-CONS-"+s;
 }
 function afficherBandeau(abo){
 const b=document.getElementById("bandeau");
@@ -155,11 +163,14 @@ if(!data){zone.style.display="none";return;}
 const abo=data.abonnement;
 const jours=Math.ceil((new Date(abo.date_expiration)-new Date())/86400000);
 let html="<p><b>Formule "+ech(abo.formule)+"</b> · "+jours+" jour(s) restant(s)<br>"+
-"<small>Valable jusqu'au "+dateLisible(abo.date_expiration)+"</small></p>";
+"<small>Valable jusqu'au "+dateLisible(abo.date_expiration)+"</small></p>"+
+'<div class="alerte">🔒 Votre suivi se fait uniquement via HKM Center Médical. '+
+'Tout paiement se fait uniquement aux numéros HKM. Si quelqu\'un vous demande de payer ailleurs '+
+'ou vous donne un numéro personnel, signalez-le nous immédiatement.</div>';
 if(jours<=7){
 const relance="Bonjour HKM Center Médical, mon abonnement "+abo.formule+
 " expire le "+dateLisible(abo.date_expiration)+". Je souhaite le renouveler. Mon numéro : "+abo.telephone;
-html+='<div class="alerte">⏳ Votre abonnement expire bientôt, le '+dateLisible(abo.date_expiration)+
+html+='<div class="alerte" style="margin-top:12px">⏳ Votre abonnement expire bientôt, le '+dateLisible(abo.date_expiration)+
 '. Renouvelez dès maintenant pour ne pas interrompre votre suivi.</div>'+
 '<a class="wa orange" target="_blank" href="https://wa.me/243825375265?text='+encodeURIComponent(relance)+'">Renouveler mon abonnement</a>';
 }
@@ -168,19 +179,21 @@ if(!data.demandes.length){
 html+="<p>Vous n'avez pas encore envoyé de demande. Utilisez le formulaire ci-dessous, votre numéro est déjà rempli.</p>";
 }else{
 html+=data.demandes.map(d=>{
-let bloc='<div class="item"><b>'+ech(d.service)+'</b> <span class="badge">'+ech(d.statut)+"</span><br>"+
+const codeCons=d.code_consultation||"";
+let bloc='<div class="item"><b>'+ech(d.service)+'</b> <span class="badge">'+ech(d.statut)+"</span> "+
+(codeCons?'<span class="badge or">'+ech(codeCons)+"</span>":"")+"<br>"+
 "<small>"+dateLisible(d.created_at)+"</small><pre>"+ech(d.message)+"</pre>";
 if(d.medecin){
 const m=d.medecin;
 bloc+="<p><b>Votre médecin :</b> "+ech(m.nom)+" ("+ech(m.specialite)+")"+
-(m.structure?"<br>"+ech(m.structure):"")+(m.adresse?" · "+ech(m.adresse):"")+
-(m.horaires?"<br><small>"+ech(m.horaires)+"</small>":"")+"</p>"+
-'<a class="wa petit" target="_blank" href="https://wa.me/'+numeroWa(m.telephone)+
-'?text='+encodeURIComponent("Bonjour "+m.nom+", je suis votre patient HKM Center Médical. Je vous écris au sujet de ma demande en "+d.service+".")+
-'">Écrire à mon médecin sur Whats\u0041pp</a>';
+(m.horaires?"<br><small>Disponibilités : "+ech(m.horaires)+"</small>":"")+"</p>";
 }else{
 bloc+="<p><small>En attente d'assignation d'un médecin par le centre.</small></p>";
 }
+const texte="Bonjour HKM Center Médical, je vous écris au sujet de ma consultation "+
+(codeCons?codeCons+" ":"")+"("+d.service+").";
+bloc+='<a class="wa petit" target="_blank" href="https://wa.me/243825375265?text='+
+encodeURIComponent(texte)+'">Écrire à HKM au sujet de ma consultation</a>';
 return bloc+"</div>";
 }).join("");
 }
@@ -223,21 +236,26 @@ const fiche=["Âge : "+(v("age")||"Non précisé"),"Sexe : "+(v("sexe")||"Non pr
 "Antécédents : "+(v("antecedents")||"Non précisé"),
 "Allergies : "+(v("allergies")||"Non précisé"),
 "Traitements en cours : "+(v("traitements")||"Non précisé")].join("\n");
-const nom=v("nom"),tel=v("telephone"),service=v("service");
+const nom=v("nom"),tel=normaliserTel(v("telephone")),service=v("service");
+const codeCons=genererCodeConsultation();
 try{
 const r=await fetch(URL_SB+"/rest/v1/demandes",{method:"POST",headers:entetes,
 body:JSON.stringify({nom:nom,telephone:tel,service:service,message:fiche,
-medecin_recommandeur:recommandeur||null})});
+code_consultation:codeCons,medecin_recommandeur:recommandeur||null})});
 if(!r.ok)throw new Error(r.status);
 if(recommandeur)localStorage.setItem("hkm_recommandeur",recommandeur);
-msg.innerHTML='<p class="ok">Demande enregistrée. Dernière étape : appuyez sur le bouton vert ci-dessous pour l\'envoyer au centre sur Whats\u0041pp.</p>';
-const texte="Bonjour HKM Center Médical, je viens d'envoyer une demande de rendez-vous sur le site.\nNom : "+nom+"\nTéléphone : "+tel+"\nService : "+service+
+msg.innerHTML='<p class="ok">Demande enregistrée. Votre code de consultation : '+codeCons+
+'. Dernière étape : appuyez sur le bouton vert ci-dessous pour l\'envoyer au centre sur Whats\u0041pp.</p>';
+const texte="Bonjour HKM Center Médical, je viens d'envoyer une demande de rendez-vous sur le site.\nCode de consultation : "+codeCons+
+"\nNom : "+nom+"\nTéléphone : "+tel+"\nService : "+service+
 (recommandeur?"\n⭐ Recommandé par : "+recommandeur:"")+"\n"+fiche;
 document.getElementById("wa").innerHTML='<a class="wa" target="_blank" href="https://wa.me/243825375265?text='+encodeURIComponent(texte)+'">📲 Envoyer ma demande sur Whats\u0041pp</a>';
 e.target.reset();
 if(recommandeur)document.getElementById("recommandeur").value=recommandeur;
 const brut=localStorage.getItem("hkm_abonnement");
-if(brut){const abo=JSON.parse(brut);chargerEspace(abo.telephone,abo.code);}
+if(brut){const abo=JSON.parse(brut);
+document.getElementById("telephone").value=abo.telephone;
+chargerEspace(abo.telephone,abo.code);}
 document.getElementById("msg1").scrollIntoView({behavior:"smooth",block:"center"});
 }catch(err){msg.innerHTML='<p class="err">Envoi impossible. Vérifiez votre connexion et réessayez, ou appelez le 0825375265.</p>';}
 btn.disabled=false;btn.textContent="Envoyer ma demande";
@@ -246,7 +264,7 @@ btn.disabled=false;btn.textContent="Envoyer ma demande";
 document.getElementById("formCode").addEventListener("submit",async e=>{
 e.preventDefault();
 const msg=document.getElementById("msg2"),btn=document.getElementById("btnCode");
-const tel=v("aboTel").replace(/\s+/g,""),code=v("aboCode").toUpperCase().replace(/\s+/g,"");
+const tel=normaliserTel(v("aboTel")),code=v("aboCode").toUpperCase().replace(/\s+/g,"");
 if(!tel||!code){msg.innerHTML='<p class="err">Veuillez saisir votre numéro et votre code, puis réessayez.</p>';return;}
 btn.disabled=true;btn.textContent="Vérification...";
 try{
