@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HKM Center Médical - Conversation</title>
+<style>
+body{font-family:system-ui,Arial,sans-serif;margin:0;background:#f6f1e7;color:#17302c}
+header{background:#0b3d3a;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+main{max-width:760px;margin:auto;padding:20px 16px 50px}
+.card{background:#fff;border-radius:20px;padding:20px;margin:18px 0;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+label{display:block;font-weight:bold;margin:14px 0 6px}
+input,textarea{width:100%;box-sizing:border-box;padding:13px;border:1px solid #cfd8d3;border-radius:12px;font-size:16px}
+button{width:100%;padding:15px;border:0;border-radius:14px;background:#0b3d3a;color:#fff;font-size:16px;font-weight:bold;margin-top:14px}
+button.secondaire{background:#eef7f2;color:#0b3d3a}
+.err{background:#fde8e8;color:#a11;padding:14px;border-radius:12px;font-weight:bold}
+.bulle{max-width:85%;padding:10px 13px;border-radius:16px;margin:8px 0;white-space:pre-wrap}
+.bulle.moi{background:#0b3d3a;color:#fff;margin-left:auto}
+.bulle.autre{background:#eef2ef}
+.bulle small{display:block;opacity:.75;font-size:12px;margin-top:4px}
+</style>
+</head>
+<body>
+<header><b>HKM Center Médical</b><span>Conversation</span></header>
+<main>
+<div class="card" id="connexion">
+<h2>Conversation avec votre médecin</h2>
+<p>Entrez votre numéro, votre code d'abonnement et le code de votre consultation.</p>
+<div id="msg"></div>
+<form id="formChat">
+<label>Numéro de téléphone</label><input id="tel" type="tel" required placeholder="Ex. : 0825375265">
+<label>Code d'abonnement</label><input id="code" required placeholder="HKM-ABO-XXXXXX" style="text-transform:uppercase">
+<label>Code de consultation</label><input id="cons" required placeholder="HKM-CONS-XXXXXX" style="text-transform:uppercase">
+<button type="submit" id="btn">Ouvrir la conversation</button>
+</form>
+</div>
+
+<div class="card" id="espace" style="display:none">
+<h2>💬 Votre conversation</h2>
+<p><small>🔒 Échangez uniquement ici, dans l'application. Ne donnez jamais d'argent directement à un médecin : tout paiement passe par le centre.</small></p>
+<div id="msgs">Chargement...</div>
+<textarea id="saisie" rows="3" placeholder="Votre message au médecin..."></textarea>
+<button type="button" onclick="envoyer()">Envoyer</button>
+<button class="secondaire" type="button" onclick="afficher()">Actualiser les messages</button>
+<button class="secondaire" type="button" onclick="deconnecter()">Se déconnecter de ce téléphone</button>
+</div>
+</main>
+<script>
+const URL_SB="https://zbopudvmtqgthckrnkfh.supabase.co";
+const CLE="sb_publishable_TrU6HxNVSehDIdY9ysgYew_YA6cgdFn";
+const entetes={"apikey":CLE,"Authorization":"Bearer "+CLE,"Content-Type":"application/json"};
+const ech=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let session=null;
+function normaliserTel(t){let n=String(t).replace(/\D/g,"");if(n.startsWith("243"))n="0"+n.slice(3);return n;}
+function dateHeure(b){const d=new Date(b);return isNaN(d)?b:d.toLocaleString("fr-FR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});}
+async function rpc(nom,params){
+const r=await fetch(URL_SB+"/rest/v1/rpc/"+nom,{method:"POST",headers:entetes,body:JSON.stringify(params)});
+if(!r.ok)throw new Error(r.status);
+return r.json();
+}
+function deconnecter(){localStorage.removeItem("hkm_chat");location.reload();}
+async function afficher(){
+const zone=document.getElementById("msgs");
+try{
+const msgs=await rpc("messages_patient",{p_tel:session.tel,p_code:session.code,p_cons:session.cons});
+if(!msgs.length){zone.innerHTML="<p><small>Aucun message pour le moment.</small></p>";return;}
+zone.innerHTML=msgs.map(m=>{
+const moi=m.auteur==="patient";
+const qui=moi?"Vous":(m.auteur==="admin"?"HKM Center Médical":"Votre médecin");
+return '<div class="bulle '+(moi?"moi":"autre")+'">'+ech(m.contenu)+'<small>'+qui+' · '+dateHeure(m.created_at)+'</small></div>';
+}).join("");
+}catch(e){zone.innerHTML='<p class="err">Messages non chargés. Vérifiez votre connexion.</p>';}
+}
+async function envoyer(){
+const saisie=document.getElementById("saisie");
+const texte=saisie.value.trim();
+if(!texte)return;
+saisie.disabled=true;
+try{
+const ok=await rpc("envoyer_message_patient",{p_tel:session.tel,p_code:session.code,p_cons:session.cons,p_contenu:texte});
+if(ok===true){saisie.value="";await afficher();}
+else alert("Envoi refusé. Vérifiez vos codes et réessayez.");
+}catch(e){alert("Envoi impossible. Vérifiez votre connexion et réessayez.");}
+saisie.disabled=false;
+}
+document.getElementById("formChat").addEventListener("submit",async e=>{
+e.preventDefault();
+const tel=normaliserTel(document.getElementById("tel").value);
+const code=document.getElementById("code").value.trim().toUpperCase().replace(/\s+/g,"");
+const cons=document.getElementById("cons").value.trim().toUpperCase().replace(/\s+/g,"");
+const btn=document.getElementById("btn"),msg=document.getElementById("msg");
+btn.disabled=true;btn.textContent="Vérification...";
+try{
+const msgs=await rpc("messages_patient",{p_tel:tel,p_code:code,p_cons:cons});
+session={tel:tel,code:code,cons:cons};
+localStorage.setItem("hkm_chat",JSON.stringify(session));
+document.getElementById("connexion").style.display="none";
+document.getElementById("espace").style.display="block";
+afficher();
+}catch(err){msg.innerHTML='<p class="err">La vérification n\'a pas abouti. Vérifiez votre connexion et réessayez.</p>';}
+btn.disabled=false;btn.textContent="Ouvrir la conversation";
+});
+try{
+const brut=localStorage.getItem("hkm_chat");
+if(brut){
+session=JSON.parse(brut);
+document.getElementById("connexion").style.display="none";
+document.getElementById("espace").style.display="block";
+afficher();
+}
+}catch(e){}
+</script>
+</body>
+</html>
